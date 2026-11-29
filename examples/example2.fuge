@@ -1,0 +1,33 @@
+func count(s: slice i8, ch: i8) -> i64 {
+  var n: i64, i: i64, k: i64
+  var c: i1, b: i8
+entry:
+  n = slice::len s
+  i = 0
+  k = 0
+  jmp loop
+loop:
+  c = lt.u i, n
+  br c, body, done
+body:
+  b = elem::load s, i       ; traps if i >= len
+  c = eq b, ch
+  br c, hit, next
+hit:
+  k = add k, 1
+  jmp next
+next:
+  i = add i, 1
+  jmp loop
+done:
+  ret k
+}
+
+func count_after_first(p: ptr, len: i64, ch: i8) -> i64 {
+  var s: slice i8, t: slice i8, r: i64
+entry:
+  s = slice::make p, len
+  t = slice::sub s, 1, len  ; traps unless 1 <= len <= s.len
+  r = call count(t, ch)
+  ret r
+}
