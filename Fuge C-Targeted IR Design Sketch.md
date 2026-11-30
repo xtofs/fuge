@@ -27,16 +27,16 @@ The frontend emits a small, fully defined IR. A verifier checks it, and a trivia
 
 Integers carry a width but no sign; each operation states how it interprets its operands, as in LLVM.
 
-| IR type | Generated C type | Notes |
-| --- | --- | --- |
-| `i1` | `uint8_t` | Holds 0 or 1 only |
-| `i8`, `i16`, `i32`, `i64` | `uint8_t` … `uint64_t` | Signed ops cast at the point of use |
-| `f32`, `f64` | `float`, `double` | IEEE 754 assumed |
-| `ptr` | `uintptr_t` | Opaque; raw, unchecked address arithmetic via elemaddr |
-| `struct S { f: T, … }` | `struct S { … }` | Nominal, as in C; platform C layout; fields may be structs, unions or fixed arrays |
-| `union U { f: T, … }` | `union U { … }` | Untagged; nominal; size and alignment of the largest member, from the C compiler. Members are accessed by address (field), so reading a member other than the one written is defined |
-| `[N x T]` | `T f[N]` as a field; wrapper struct as a value | Fixed length; layout only, no access instructions of its own |
-| `slice T` | `struct { T *p; uint64_t n; }` | Pointer plus length; accessed only through bounds-checked instructions |
+| IR type                   | Generated C type                               | Notes                                                                                                                                                                                |
+| ------------------------- | ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `i1`                      | `uint8_t`                                      | Holds 0 or 1 only                                                                                                                                                                    |
+| `i8`, `i16`, `i32`, `i64` | `uint8_t` … `uint64_t`                         | Signed ops cast at the point of use                                                                                                                                                  |
+| `f32`, `f64`              | `float`, `double`                              | IEEE 754 assumed                                                                                                                                                                     |
+| `ptr`                     | `uintptr_t`                                    | Opaque; raw, unchecked address arithmetic via elemaddr                                                                                                                               |
+| `struct S { f: T, … }`    | `struct S { … }`                               | Nominal, as in C; platform C layout; fields may be structs, unions or fixed arrays                                                                                                   |
+| `union U { f: T, … }`     | `union U { … }`                                | Untagged; nominal; size and alignment of the largest member, from the C compiler. Members are accessed by address (field), so reading a member other than the one written is defined |
+| `[N x T]`                 | `T f[N]` as a field; wrapper struct as a value | Fixed length; layout only, no access instructions of its own                                                                                                                         |
+| `slice T`                 | `struct { T *p; uint64_t n; }`                 | Pointer plus length; accessed only through bounds-checked instructions                                                                                                               |
 
 There are no implicit conversions. Every change of type is an explicit instruction. Type declarations use one keyword (struct S, union U); there are no type aliases or anonymous aggregate types, since the frontend resolves aliases and C aggregate types are nominal anyway.
 
@@ -44,7 +44,7 @@ There are no implicit conversions. Every change of type is an explicit instructi
 
 A function declares typed parameters, a return type and typed mutable locals. Locals may be assigned any number of times; the IR is not SSA. Instructions are three-address: operands are only variables or constants, so evaluation order never arises.
 
-```
+```plain
 func name(p1: T1, p2: T2) -> R {
   var a: T, b: T
 label:
@@ -53,21 +53,21 @@ label:
 }
 ```
 
-| Group | Instructions | Defined behavior |
-| --- | --- | --- |
-| Move, constant | `x = y`, `x = 42` | Types must match exactly |
-| Integer arithmetic | `add sub mul` | Wraps modulo 2^width |
-| Division | `div.s div.u rem.s rem.u` | Traps on zero divisor and on MIN / -1 |
-| Bitwise | `and or xor not` | — |
-| Shifts | `shl shr.s shr.u` | Count masked to width − 1 |
-| Comparison | `eq ne lt.s lt.u le.s le.u …` → `i1` | — |
-| Integer conversion | `ext.s ext.u trunc` | Target width stated: `ext.s i64, v` |
-| Float arithmetic | `fadd fsub fmul fdiv fneg`, `flt feq …` | IEEE 754 |
-| Float conversion | `itof.s itof.u fext ftrunc`, `ftoi.s ftoi.u` | Saturates; NaN → 0 |
-| Memory | `load T, p`, `store T, p, v` | Via `memcpy`: no alignment or aliasing UB |
-| Addresses | `field p, S, f`, `elemaddr p, T, i`, `addr x` | Integer arithmetic on `uintptr_t` |
-| Slices | `slice::make p, n`, `slice::of p, [N x T]`, `slice::ptr s`, `slice::len s`, `slice::sub s, lo, hi`, `elem::load s, i`, `elem::store s, i, v` | Index or range out of bounds traps; slice::make also traps if p is not aligned for T; element access through typed T \* keeps provenance |
-| Calls | `call f(args)`, `call::ind p(args) : sig` | C calling convention |
+| Group              | Instructions                                                                                                                                 | Defined behavior                                                                                                                         |
+| ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| Move, constant     | `x = y`, `x = 42`                                                                                                                            | Types must match exactly                                                                                                                 |
+| Integer arithmetic | `add sub mul`                                                                                                                                | Wraps modulo 2^width                                                                                                                     |
+| Division           | `div.s div.u rem.s rem.u`                                                                                                                    | Traps on zero divisor and on MIN / -1                                                                                                    |
+| Bitwise            | `and or xor not`                                                                                                                             | —                                                                                                                                        |
+| Shifts             | `shl shr.s shr.u`                                                                                                                            | Count masked to width − 1                                                                                                                |
+| Comparison         | `eq ne lt.s lt.u le.s le.u …` → `i1`                                                                                                         | —                                                                                                                                        |
+| Integer conversion | `ext.s ext.u trunc`                                                                                                                          | Target width stated: `ext.s i64, v`                                                                                                      |
+| Float arithmetic   | `fadd fsub fmul fdiv fneg`, `flt feq …`                                                                                                      | IEEE 754                                                                                                                                 |
+| Float conversion   | `itof.s itof.u fext ftrunc`, `ftoi.s ftoi.u`                                                                                                 | Saturates; NaN → 0                                                                                                                       |
+| Memory             | `load T, p`, `store T, p, v`                                                                                                                 | Via `memcpy`: no alignment or aliasing UB                                                                                                |
+| Addresses          | `field p, S, f`, `elemaddr p, T, i`, `addr x`                                                                                                | Integer arithmetic on `uintptr_t`                                                                                                        |
+| Slices             | `slice::make p, n`, `slice::of p, [N x T]`, `slice::ptr s`, `slice::len s`, `slice::sub s, lo, hi`, `elem::load s, i`, `elem::store s, i, v` | Index or range out of bounds traps; slice::make also traps if p is not aligned for T; element access through typed T \* keeps provenance |
+| Calls              | `call f(args)`, `call::ind p(args) : sig`                                                                                                    | C calling convention                                                                                                                     |
 
 Naming rule: a `.s` or `.u` suffix marks exactly the operations whose result depends on reading integers as signed or unsigned. Unsuffixed operations, such as `add`, `mul`, `shl`, `eq` and `trunc`, give the same bits either way. The dot is used for nothing else: fields are separate operands (field p, S, f), and related operations are grouped with a double colon (slice::len, elem::load, call::ind).
 
@@ -77,13 +77,13 @@ Naming rule: a `.s` or `.u` suffix marks exactly the operations whose result dep
 
 A function body is a sequence of labeled blocks. The first block is the entry. Every block ends in exactly one terminator, and control never falls through.
 
-| Terminator | Generated C |
-| --- | --- |
-| `jmp L` | `goto L;` |
-| `br c, L1, L2` | `if (c) goto L1; else goto L2;` |
+| Terminator                             | Generated C                                                  |
+| -------------------------------------- | ------------------------------------------------------------ |
+| `jmp L`                                | `goto L;`                                                    |
+| `br c, L1, L2`                         | `if (c) goto L1; else goto L2;`                              |
 | `switch v, Ldefault, [k1: L1, k2: L2]` | `switch (v) { case k1: goto L1; … default: goto Ldefault; }` |
-| `ret` / `ret v` | `return;` / `return v;` |
-| `trap` | `__builtin_trap();` |
+| `ret` / `ret v`                        | `return;` / `return v;`                                      |
+| `trap`                                 | `__builtin_trap();`                                          |
 
 There is no `unreachable` terminator: in C it would lower to `__builtin_unreachable()`, which is UB if reached. Arbitrary gotos are allowed, so irreducible control flow needs no special handling.
 
@@ -91,7 +91,7 @@ There is no `unreachable` terminator: in C it would lower to `__builtin_unreacha
 
 Sum the `x` fields of an array of `n` points.
 
-```
+```plain
 struct Point { x: i32, y: i32 }
 
 func sum(p: ptr, n: i64) -> i64 {
@@ -153,18 +153,18 @@ The C compiler's own SSA construction and optimizer turn `memcpy` into a plain l
 
 Each rule removes one source of undefined behavior.
 
-| C hazard | Lowering rule | Example |
-| --- | --- | --- |
-| Signed overflow | Store integers unsigned; cast to signed only to compare, shift or convert | `(int64_t)i < (int64_t)n` |
-| Integer promotion | Do `i8`/`i16` arithmetic in `uint32_t`, then truncate | `(uint16_t)((uint32_t)a * (uint32_t)b)` |
-| Oversized shift | Mask the count | `a << (b & 31)` |
-| Division by zero, MIN / -1 | Emit a check that traps | `if (b == 0 \|\| (a == INT32_MIN && b == -1)) __builtin_trap();` |
-| Unaligned or type-punned access | All loads and stores through `memcpy` | `memcpy(&v, (void *)q, 4);` |
-| Out-of-bounds pointer arithmetic | Raw address arithmetic on `uintptr_t`; slice access uses typed `T *` only after a bounds check | `q = p + i * sizeof(struct Point);` |
-| Float-to-int out of range | Range check, saturate, NaN → 0 | Helper `ftoi_s_sat_i32(f)` |
-| Uninitialized read | Rejected by the verifier | — |
-| Unsequenced side effects | Impossible: one operation per statement | — |
-| Jump past a declaration | All locals declared at function top | — |
+| C hazard                         | Lowering rule                                                                                  | Example                                                          |
+| -------------------------------- | ---------------------------------------------------------------------------------------------- | ---------------------------------------------------------------- |
+| Signed overflow                  | Store integers unsigned; cast to signed only to compare, shift or convert                      | `(int64_t)i < (int64_t)n`                                        |
+| Integer promotion                | Do `i8`/`i16` arithmetic in `uint32_t`, then truncate                                          | `(uint16_t)((uint32_t)a * (uint32_t)b)`                          |
+| Oversized shift                  | Mask the count                                                                                 | `a << (b & 31)`                                                  |
+| Division by zero, MIN / -1       | Emit a check that traps                                                                        | `if (b == 0 \|\| (a == INT32_MIN && b == -1)) __builtin_trap();` |
+| Unaligned or type-punned access  | All loads and stores through `memcpy`                                                          | `memcpy(&v, (void *)q, 4);`                                      |
+| Out-of-bounds pointer arithmetic | Raw address arithmetic on `uintptr_t`; slice access uses typed `T *` only after a bounds check | `q = p + i * sizeof(struct Point);`                              |
+| Float-to-int out of range        | Range check, saturate, NaN → 0                                                                 | Helper `ftoi_s_sat_i32(f)`                                       |
+| Uninitialized read               | Rejected by the verifier                                                                       | —                                                                |
+| Unsequenced side effects         | Impossible: one operation per statement                                                        | —                                                                |
+| Jump past a declaration          | All locals declared at function top                                                            | —                                                                |
 
 Identifiers are mangled to avoid C keywords and reserved names (leading underscore + capital, double underscore).
 
@@ -188,13 +188,13 @@ Not checked, because it can't be in general: whether a `load` or `store` address
 
 The IR imposes no memory management strategy. Memory is raw and accessed through `load` and `store`; stack memory comes from `slot`s, and heap memory from calls to external functions. Allocation is not an IR concept.
 
-| Strategy | Supported | How |
-| --- | --- | --- |
-| Manual (malloc/free, arenas, regions) | Yes | Ordinary calls into C or the frontend's runtime |
-| Reference counting | Yes | Frontend emits increments and decrements; thread-safe counts need atomics; cycle collection is runtime code |
-| Conservative tracing GC (e.g., Boehm) | Yes | Scans C stack, registers and heap; no IR support needed |
-| Precise or moving tracing GC | Only via shadow stack | Roots live in address-taken `slot`s linked into a per-thread chain the collector walks |
-| Write/read barriers, safepoints | Yes | Frontend-emitted code or runtime calls |
+| Strategy                              | Supported             | How                                                                                                         |
+| ------------------------------------- | --------------------- | ----------------------------------------------------------------------------------------------------------- |
+| Manual (malloc/free, arenas, regions) | Yes                   | Ordinary calls into C or the frontend's runtime                                                             |
+| Reference counting                    | Yes                   | Frontend emits increments and decrements; thread-safe counts need atomics; cycle collection is runtime code |
+| Conservative tracing GC (e.g., Boehm) | Yes                   | Scans C stack, registers and heap; no IR support needed                                                     |
+| Precise or moving tracing GC          | Only via shadow stack | Roots live in address-taken `slot`s linked into a per-thread chain the collector walks                      |
+| Write/read barriers, safepoints       | Yes                   | Frontend-emitted code or runtime calls                                                                      |
 
 The precise-GC limit comes from C, not from the IR: the C compiler keeps pointers in registers and temporaries the collector can't see, and C has no stack maps or statepoints. A shadow stack works, but every root access goes through memory, and the C optimizer can't keep roots in registers across calls.
 
@@ -212,7 +212,7 @@ Notation:
 
 Tokens are formed by longest match. `WHITESPACE` and `COMMENT` are discarded; a comment does not consume the line break that ends it.
 
-```
+```plain
 WHITESPACE  = (U+0020 | U+0009)+
 COMMENT     = ";" (any character except U+000A)*
 NEWLINE     = U+000A | U+000D U+000A
@@ -234,21 +234,21 @@ No word is reserved. The lexer classifies words by shape only: a plain name is a
 
 Keywords (all contextual):
 
-| Category | Spellings |
-| --- | --- |
-| Declarations | `struct` `union` `func` `var` `slot` |
-| Types | `i1` `i8` `i16` `i32` `i64` `f32` `f64` `ptr` `slice` |
-| Binary operations | `add` `sub` `mul` `div.s` `div.u` `rem.s` `rem.u` `and` `or` `xor` `shl` `shr.s` `shr.u` `eq` `ne` `lt.s` `lt.u` `le.s` `le.u` `gt.s` `gt.u` `ge.s` `ge.u` `fadd` `fsub` `fmul` `fdiv` `feq` `fne` `flt` `fle` `fgt` `fge` |
-| Unary operations | `not` `fneg` |
-| Conversions | `ext.s` `ext.u` `trunc` `itof.s` `itof.u` `fext` `ftrunc` `ftoi.s` `ftoi.u` |
-| Memory and addresses | `load` `store` `field` `elemaddr` `addr` |
-| Slices | `slice::make` `slice::of` `slice::ptr` `slice::len` `slice::sub` `elem::load` `elem::store` |
-| Calls | `call` `call::ind` |
-| Terminators | `jmp` `br` `switch` `ret` `trap` |
+| Category             | Spellings                                                                                                                                                                                                                  |
+| -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Declarations         | `struct` `union` `func` `var` `slot`                                                                                                                                                                                       |
+| Types                | `i1` `i8` `i16` `i32` `i64` `f32` `f64` `ptr` `slice`                                                                                                                                                                      |
+| Binary operations    | `add` `sub` `mul` `div.s` `div.u` `rem.s` `rem.u` `and` `or` `xor` `shl` `shr.s` `shr.u` `eq` `ne` `lt.s` `lt.u` `le.s` `le.u` `gt.s` `gt.u` `ge.s` `ge.u` `fadd` `fsub` `fmul` `fdiv` `feq` `fne` `flt` `fle` `fgt` `fge` |
+| Unary operations     | `not` `fneg`                                                                                                                                                                                                               |
+| Conversions          | `ext.s` `ext.u` `trunc` `itof.s` `itof.u` `fext` `ftrunc` `ftoi.s` `ftoi.u`                                                                                                                                                |
+| Memory and addresses | `load` `store` `field` `elemaddr` `addr`                                                                                                                                                                                   |
+| Slices               | `slice::make` `slice::of` `slice::ptr` `slice::len` `slice::sub` `elem::load` `elem::store`                                                                                                                                |
+| Calls                | `call` `call::ind`                                                                                                                                                                                                         |
+| Terminators          | `jmp` `br` `switch` `ret` `trap`                                                                                                                                                                                           |
 
 ### Syntactic grammar
 
-```
+```plain
 module        = nl? (decl nl)*
 decl          = struct-decl | union-decl | func-decl
 
@@ -321,13 +321,13 @@ Not yet covered, pending open questions: external declarations, globals and cons
 
 ## Open questions
 
-1. **Pointer arithmetic and arrays.** *Decided:* three parts, of which only slices are a layer; they are built on raw pointers, while fixed arrays are an independent layout type. (a) Raw: `ptr` with unchecked `elemaddr` (formerly `index`), lowered to `uintptr_t` arithmetic. (b) Layout: fixed arrays `[N x T]` in struct fields, globals and slots. (c) Checked: `slice T` with bounds-checked `elem::load` and `elem::store`, lowered to typed `T *` access so the C optimizer keeps provenance. See the Types and instruction tables. Refinement during resolution: checked access is a load or store, not an address, because an address would lower back to `uintptr_t` and lose the provenance benefit. Constant-index checks on arrays come from `slice::of`, whose length N is a constant the C compiler folds.
+1. **Pointer arithmetic and arrays.** _Decided:_ three parts, of which only slices are a layer; they are built on raw pointers, while fixed arrays are an independent layout type. (a) Raw: `ptr` with unchecked `elemaddr` (formerly `index`), lowered to `uintptr_t` arithmetic. (b) Layout: fixed arrays `[N x T]` in struct fields, globals and slots. (c) Checked: `slice T` with bounds-checked `elem::load` and `elem::store`, lowered to typed `T *` access so the C optimizer keeps provenance. See the Types and instruction tables. Refinement during resolution: checked access is a load or store, not an address, because an address would lower back to `uintptr_t` and lose the provenance benefit. Constant-index checks on arrays come from `slice::of`, whose length N is a constant the C compiler folds.
 2. **Address-taken locals.** Keep the `slot` declaration, or allow `addr` on any variable and let the C compiler sort it out?
 3. **Tail calls.** Add `tailcall`, lowered to a call marked `musttail` where supported and rejected by the verifier elsewhere?
 4. **Structs as values.** Allow struct-typed variables and copies (lowered to C struct assignment)? Needed to pass structs by value to C functions.
-5. **Globals and constant data, including string literals.** *Proposed resolution:* read-only constants are byte arrays defined with a byte initializer, e.g. `const hello: [5 x i8] = bytes "Hello"`, lowered to `static const uint8_t hello[5] = {0x48, 0x65, 0x6c, 0x6c, 0x6f};`. This avoids C string-literal hazards: greedy `\x` escapes, the implicit NUL, and literal length limits. NUL termination is opt-in: a frontend passing a constant to C as `const char *` writes the trailing zero itself. Strings themselves are frontend representations built on pointers or slices. Still open: whether the emitter may merge identical constants (C gives distinct objects distinct addresses), and syntax for mutable globals and initializers of other types.
+5. **Globals and constant data, including string literals.** _Proposed resolution:_ read-only constants are byte arrays defined with a byte initializer, e.g. `const hello: [5 x i8] = bytes "Hello"`, lowered to `static const uint8_t hello[5] = {0x48, 0x65, 0x6c, 0x6c, 0x6f};`. This avoids C string-literal hazards: greedy `\x` escapes, the implicit NUL, and literal length limits. NUL termination is opt-in: a frontend passing a constant to C as `const char *` writes the trailing zero itself. Strings themselves are frontend representations built on pointers or slices. Still open: whether the emitter may merge identical constants (C gives distinct objects distinct addresses), and syntax for mutable globals and initializers of other types.
 6. **Atomics and volatile.** Map to C11 `<stdatomic.h>` with explicit orderings, or leave out for now?
-7. **Varargs.** *Decided:* left out. The IR neither calls nor defines variadic functions. A frontend that needs a variadic C API (`printf`, `open`, `ioctl`) wraps it in its C shim behind a fixed signature and declares the wrapper as an ordinary extern. Formatting and string interpolation stay the frontend's own code, ending in a non-variadic call such as `write`.
+7. **Varargs.** _Decided:_ left out. The IR neither calls nor defines variadic functions. A frontend that needs a variadic C API (`printf`, `open`, `ioctl`) wraps it in its C shim behind a fixed signature and declares the wrapper as an ordinary extern. Formatting and string interpolation stay the frontend's own code, ending in a non-variadic call such as `write`.
 8. **Text syntax details.** Line-oriented form as sketched, plus an attribute escape (`{key = value}`) for metadata such as source locations lowered to `#line`.
 9. **Tagged sums.** With `union`, a tagged sum is ordinary frontend code: `struct Shape { tag: i32, v: ShapeUnion }`, dispatched with `switch` on the tag. Should the IR also offer a checked tagged-sum type, where the emitter enforces the tag check on every variant access? Like slices, it would be an optional layer on top of the primitives. Caveat: it imposes a tag representation, and languages that use niche optimization, NaN-boxing or pointer tagging want to choose their own, so the unchecked `union` stays available.
 10. **External declarations.** Syntax for declaring external functions and globals (malloc, free, a GC or RC runtime), emitted as C prototypes. Every memory strategy depends on this.
@@ -337,7 +337,7 @@ Not yet covered, pending open questions: external declarations, globals and cons
 
 Count the occurrences of a byte in a string held as a slice, then call that function on a sub-slice that skips the first byte.
 
-```
+```plain
 func count(s: slice i8, ch: i8) -> i64 {
   var n: i64, i: i64, k: i64
   var c: i1, b: i8
