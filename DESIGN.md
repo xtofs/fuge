@@ -1,10 +1,11 @@
-# Fuge: C-Targeted IR Design Sketch
+# Fuge: C-Targeted IR
 
 Nov 27, 2026 · @Christof
 
 ## Motivation
 
-The aim is the most ergonomic interface for a frontend author, not the most powerful backend. For a frontend author, the costly parts of existing backends are building SSA, reimplementing the platform ABI (as clang does for LLVM), and linking a large backend library. C as a target avoids all three: it offers mutable variables, structs, the platform ABI, every target and a mature optimizer. That is why many compilers (Nim, Vala, Chicken Scheme, early C++) emit C.
+The goal is an ergonomic interface for a frontend author, not the most powerful backend.
+For a frontend author, the costly parts of existing backends are building SSA, reimplementing the platform ABI (as clang does for LLVM), and linking a large backend library. C as a target avoids all three: it offers mutable variables, structs, the platform ABI, every target and a mature optimizer. That is why many compilers (Nim, Vala, Chicken Scheme, early C++) emit C.
 
 Emitting C directly has two problems. Its undefined behavior is easy to trigger by accident, and checking generated C would mean parsing C, which is hard. So the frontend emits a small abstract IR instead. The IR is verified, then lowered to C that is UB-free by construction. The cost is accepted up front: what C can't express (guaranteed tail calls, precise GC roots, cheap exceptions) stays out of scope, and compilation runs at C compiler speed.
 

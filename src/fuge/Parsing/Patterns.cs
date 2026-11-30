@@ -1,16 +1,6 @@
+namespace fuge.Parsing;
+
 using System.Text.RegularExpressions;
-
-
-public enum TokenClass
-{
-    WHITESPACE,
-    NEWLINE,
-    COMMENT,
-    INT,
-    FLOAT,
-    IDENT,
-    PUNCT,
-}
 
 // WHITESPACE  = (U+0020 | U+0009)+
 // COMMENT     = ";" (any character except U+000A)*
@@ -34,9 +24,10 @@ internal static partial class Patterns
     \G((?<WHITESPACE>[\ \t]+)
       |(?<COMMENT> ;[^\n]*)
       |(?<NEWLINE> (\n|\r\n))
-      |(?<IDENT>   [a-zA-Z_][a-zA-Z0-9_]*(::[a-zA-Z_][a-zA-Z0-9_]*)?(\.([su]))?)    
-      |(?<INT>     [-]?[0-9]+|0x[0-9a-fA-F]+)
       |(?<FLOAT>   [-]?[0-9]+\.[0-9]+([eE][+-]?[0-9]+)?)
+      |(?<INT>     0x[0-9a-fA-F]+|[-]?[0-9]+)
+      |(?<QNAME>   [a-zA-Z_][a-zA-Z0-9_]*(::[a-zA-Z_][a-zA-Z0-9_]*(\.([su]))?|\.([su])))
+      |(?<IDENT>   [a-zA-Z_][a-zA-Z0-9_]*)
       |(?<PUNCT>   [{}()\[\],:=]|->)
     )
     """;

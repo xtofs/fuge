@@ -1,3 +1,5 @@
+namespace fuge.Parsing;
+
 using System.Text.RegularExpressions;
 
 public static class Tokenizer

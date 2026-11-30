@@ -1,3 +1,5 @@
+namespace fuge.Parsing;
+
 public record struct Token(TokenClass Class, string Value, (int Line, int Column) Pos)
 {
     public static implicit operator (TokenClass TokenClass, string Value, (int Line, int Column) Pos)(Token value)
@@ -10,5 +12,5 @@ public record struct Token(TokenClass Class, string Value, (int Line, int Column
         return new Token(value.TokenClass, value.Value, value.Pos);
     }
 
-    public readonly bool IsTrivia => Class is TokenClass.WHITESPACE or TokenClass.COMMENT or TokenClass.NEWLINE;
+    public readonly bool IsTrivia => Class is TokenClass.WHITESPACE or TokenClass.COMMENT;
 }
