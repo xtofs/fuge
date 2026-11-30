@@ -7,6 +7,10 @@ public delegate bool TryParse<T>(ReadOnlySpan<Token> input, [MaybeNullWhen(false
 
 public static class Parser
 {
+    public static TryParse<T> Lazy<T>(Func<TryParse<T>> parserFactory)
+        => (input, [MaybeNullWhen(false)] out result, out remaining) =>
+            parserFactory()(input, out result, out remaining);
+
     public static TryParse<string> Expect(TokenClass expected) => (input, [MaybeNullWhen(false)] out result, out remaining) =>
     {
         if (!input.IsEmpty && input[0].Class == expected)

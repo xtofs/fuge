@@ -15,6 +15,13 @@ public sealed class GrammarTests
         Assert.True(parsed);
         Assert.NotNull(module);
         Assert.Empty(remaining.ToArray());
+        var nodes = DescendantsAndSelf(new Module([.. module])).ToArray();
+        Assert.All(nodes, node =>
+        {
+            Assert.False(string.IsNullOrWhiteSpace(node.Label));
+            Assert.All(node.Children, child => Assert.NotNull(child));
+        });
+        Assert.Contains(nodes, node => node is Signature);
         Assert.Collection(
             module,
             declaration =>
@@ -94,5 +101,17 @@ public sealed class GrammarTests
                 Assert.Empty(function.Locals);
                 Assert.Single(function.Blocks);
             });
+    }
+
+    private static IEnumerable<Node> DescendantsAndSelf(Node node)
+    {
+        yield return node;
+        foreach (var child in node.Children)
+        {
+            foreach (var descendant in DescendantsAndSelf(child))
+            {
+                yield return descendant;
+            }
+        }
     }
 }
