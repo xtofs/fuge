@@ -1,6 +1,7 @@
 namespace fuge;
 
 using fuge.AST;
+using fuge.Lowering;
 using fuge.Parsing;
 using fuge.Verification;
 
@@ -15,6 +16,7 @@ public sealed class Compilation
     readonly Lazy<Module> _ast;
     readonly Lazy<Result<CanonicalModule, Diagnostics>> _typeAnalysis;
     readonly Lazy<Result<ResolvedModule, Diagnostics>> _resolution;
+    readonly Lazy<Result<string, Diagnostics>> _c;
     readonly Lazy<Result<VerifiedModule, Diagnostics>> _bound;
 
     /// <summary>
@@ -37,6 +39,8 @@ public sealed class Compilation
 
     public Result<ResolvedModule, Diagnostics> Resolution => _resolution.Value;
 
+    public Result<string, Diagnostics> C => _c.Value;
+
     /// <summary>
     /// The result of the binding and verification step.
     /// Lazily created by calling Verifier.Verify on the abstract syntax tree.
@@ -51,6 +55,7 @@ public sealed class Compilation
         _ast = new(() => Grammar.Parse(LexerResult.Tokens));
         _typeAnalysis = new(() => TypeCanonicalizer.Canonicalize(Ast));
         _resolution = new(() => Resolve(TypeAnalysis));
+        _c = new(() => EmitC(Resolution));
         _bound = new(() => Verifier.Verify(Ast));
     }
 
@@ -60,6 +65,17 @@ public sealed class Compilation
         return typeAnalysis.Value switch
         {
             Success<CanonicalModule> success => ResolutionPass.Resolve(success.Value),
+            Failure<Diagnostics> failure => new Failure<Diagnostics>(failure.Value),
+            _ => throw new InvalidOperationException(),
+        };
+    }
+
+    private static Result<string, Diagnostics> EmitC(
+        Result<ResolvedModule, Diagnostics> resolution)
+    {
+        return resolution.Value switch
+        {
+            Success<ResolvedModule> success => new Success<string>(new CEmitter(success.Value).Emit()),
             Failure<Diagnostics> failure => new Failure<Diagnostics>(failure.Value),
             _ => throw new InvalidOperationException(),
         };

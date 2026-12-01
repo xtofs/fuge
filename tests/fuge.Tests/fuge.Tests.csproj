@@ -23,6 +23,9 @@
   </ItemGroup>
 
   <ItemGroup>
+    <None Include="../../examples/pointer-example.fuge" Link="TestData/pointer-example.fuge">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
     <None Update="TestData\**\*">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </None>
