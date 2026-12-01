@@ -2,6 +2,7 @@ namespace fuge;
 
 using fuge.AST;
 using fuge.Parsing;
+using fuge.Verification;
 
 
 /// <summary>
@@ -12,6 +13,7 @@ public sealed class Compilation
 {
     readonly Lazy<LexerResult> _lexerResult;
     readonly Lazy<Module> _ast;
+    readonly Lazy<Result<CanonicalModule, Diagnostics>> _typeAnalysis;
     readonly Lazy<Result<VerifiedModule, Diagnostics>> _bound;
 
     /// <summary>
@@ -30,6 +32,8 @@ public sealed class Compilation
     /// </summary>
     public Module Ast => _ast.Value;
 
+    public Result<CanonicalModule, Diagnostics> TypeAnalysis => _typeAnalysis.Value;
+
     /// <summary>
     /// The result of the binding and verification step.
     /// Lazily created by calling Verifier.Verify on the abstract syntax tree.
@@ -42,6 +46,7 @@ public sealed class Compilation
         Source = source;
         _lexerResult = new(() => Lexer.Lex(Source));
         _ast = new(() => Grammar.Parse(LexerResult.Tokens));
+        _typeAnalysis = new(() => TypeCanonicalizer.Canonicalize(Ast));
         _bound = new(() => Verifier.Verify(Ast));
     }
 
