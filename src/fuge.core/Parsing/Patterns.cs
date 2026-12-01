@@ -2,22 +2,6 @@ namespace fuge.Parsing;
 
 using System.Text.RegularExpressions;
 
-// WHITESPACE  = (U+0020 | U+0009)+
-// COMMENT     = ";" (any character except U+000A)*
-// NEWLINE     = U+000A | U+000D U+000A
-
-// WORD        = name ("::" name)? ("." ("s" | "u"))?
-// INT         = "-"? digits | "0x" hexdigit+
-// FLOAT       = "-"? digits "." digits (("e" | "E") ("+" | "-")? digits)?
-// PUNCTUATOR  = "{" | "}" | "(" | ")" | "[" | "]" | "," | ":" | "=" | "->"
-
-// fragment name     = (letter | "_") (letter | digit | "_")*
-// fragment digits   = digit+
-// fragment letter   = "A".."Z" | "a".."z"
-// fragment digit    = "0".."9"
-// fragment hexdigit = digit | "A".."F" | "a".."f"
-
-
 internal static partial class Patterns
 {
     private const string PATTERNS = """
@@ -29,6 +13,7 @@ internal static partial class Patterns
       |(?<QNAME>   [a-zA-Z_][a-zA-Z0-9_]*(::[a-zA-Z_][a-zA-Z0-9_]*(\.([su]))?|\.([su])))
       |(?<IDENT>   [a-zA-Z_][a-zA-Z0-9_]*)
       |(?<PUNCT>   [{}()\[\],:=]|->)
+      |(?<ERROR>   (?:[^a-zA-Z0-9_\ \t\r\n;{}()\[\],:=-]|-(?!>|[0-9])|\r(?!\n))+)
     )
     """;
 

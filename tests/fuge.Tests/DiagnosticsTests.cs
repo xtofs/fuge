@@ -60,7 +60,7 @@ public sealed class DiagnosticsTests
             "Failure",
             new TextSpan(7, 13));
 
-        Assert.Equal("sample.fuge(2, 1)", compilation.GetPosition(diagnostic));
-        Assert.Equal("sample.fuge(3, 1)", compilation.GetPosition(new TextSpan(14, 19)));
+        Assert.Equal("sample.fuge(2,1)", compilation.GetPosition(diagnostic));
+        Assert.Equal("sample.fuge(3,1)", compilation.GetPosition(new TextSpan(14, 19)));
     }
 }

@@ -45,7 +45,7 @@ public sealed class CompilationTypeAnalysisTests
 
         var diagnostic = Assert.Single(failure.Value.Items);
         Assert.Equal("FUGE-TYPE-002", diagnostic.Code);
-        Assert.Equal("invalid.fuge(1, 21)", compilation.GetPosition(diagnostic));
+        Assert.Equal("invalid.fuge(1,21)", compilation.GetPosition(diagnostic));
     }
 
     [Fact]
