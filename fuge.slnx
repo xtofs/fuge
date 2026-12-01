@@ -1,7 +1,9 @@
 <Solution>
   <Folder Name="/src/">
+    <Project Path="src/fuge.core/fuge.core.csproj" />
     <Project Path="src/fuge/fuge.csproj" />
   </Folder>
+ 
   <Folder Name="/tests/">
     <Project Path="tests/fuge.Tests/fuge.Tests.csproj" />
   </Folder>

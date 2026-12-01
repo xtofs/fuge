@@ -19,7 +19,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\..\src\fuge\fuge.csproj" />
+    <ProjectReference Include="..\..\src\fuge.core\fuge.core.csproj" />
   </ItemGroup>
 
   <ItemGroup>

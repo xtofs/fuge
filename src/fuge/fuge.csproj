@@ -6,8 +6,9 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
   </PropertyGroup>
+
   <ItemGroup>
-      <Using Include="System.Text" /> 
+    <ProjectReference Include="../fuge.core/fuge.core.csproj" />
   </ItemGroup>
 
 </Project>
