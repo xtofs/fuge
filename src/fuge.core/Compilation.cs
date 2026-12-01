@@ -14,6 +14,7 @@ public sealed class Compilation
     readonly Lazy<LexerResult> _lexerResult;
     readonly Lazy<Module> _ast;
     readonly Lazy<Result<CanonicalModule, Diagnostics>> _typeAnalysis;
+    readonly Lazy<Result<ResolvedModule, Diagnostics>> _resolution;
     readonly Lazy<Result<VerifiedModule, Diagnostics>> _bound;
 
     /// <summary>
@@ -34,6 +35,8 @@ public sealed class Compilation
 
     public Result<CanonicalModule, Diagnostics> TypeAnalysis => _typeAnalysis.Value;
 
+    public Result<ResolvedModule, Diagnostics> Resolution => _resolution.Value;
+
     /// <summary>
     /// The result of the binding and verification step.
     /// Lazily created by calling Verifier.Verify on the abstract syntax tree.
@@ -47,7 +50,19 @@ public sealed class Compilation
         _lexerResult = new(() => Lexer.Lex(Source));
         _ast = new(() => Grammar.Parse(LexerResult.Tokens));
         _typeAnalysis = new(() => TypeCanonicalizer.Canonicalize(Ast));
+        _resolution = new(() => Resolve(TypeAnalysis));
         _bound = new(() => Verifier.Verify(Ast));
+    }
+
+    private static Result<ResolvedModule, Diagnostics> Resolve(
+        Result<CanonicalModule, Diagnostics> typeAnalysis)
+    {
+        return typeAnalysis.Value switch
+        {
+            Success<CanonicalModule> success => ResolutionPass.Resolve(success.Value),
+            Failure<Diagnostics> failure => new Failure<Diagnostics>(failure.Value),
+            _ => throw new InvalidOperationException(),
+        };
     }
 
     public string GetPosition(Node node)

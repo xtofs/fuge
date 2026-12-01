@@ -25,6 +25,10 @@ switch (cmd)
         TypesDemo(compilation);
         break;
 
+    case "resolve":
+        ResolveDemo(compilation);
+        break;
+
     default:
         Console.WriteLine($"Unknown command: {cmd}");
         break;
@@ -69,6 +73,24 @@ static void TypesDemo(Compilation compilation)
             }
             break;
 
+        case Failure<Diagnostics> failure:
+            foreach (var diagnostic in failure.Value.Items)
+            {
+                Console.WriteLine(
+                    $"{compilation.GetPosition(diagnostic)}: "
+                    + $"{diagnostic.Code} {diagnostic.Severity}: {diagnostic.Message}");
+            }
+            break;
+    }
+}
+
+static void ResolveDemo(Compilation compilation)
+{
+    switch (compilation.Resolution.Value)
+    {
+        case Success<ResolvedModule> success:
+            Console.WriteLine($"Resolved {success.Value.References.Count} references.");
+            break;
         case Failure<Diagnostics> failure:
             foreach (var diagnostic in failure.Value.Items)
             {
