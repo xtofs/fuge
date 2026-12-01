@@ -1,62 +1,113 @@
 namespace fuge;
 
 using fuge.AST;
-
-
-/// <summary>
-/// Symbols are small classes created by the verifier's first pass: StructSymbol (with its field list), FunctionSymbol (with its signature), LocalSymbol/ParamSymbol (with their type), and LabelSymbol. A per-function scope maps names to locals and labels, and a module scope maps names to types and functions. The emitter's name mangling can key off symbols rather than strings, which also takes care of collisions between namespaces.
-/// </summary>
-public closed record Symbol { }
-public sealed record StructSymbol(string Name, VarDecl[] Fields) : Symbol { }
-public sealed record FunctionSymbol(string Name, VarDecl[] Params, TypeRef? ReturnType) : Symbol { }
-public sealed record LocalSymbol(string Name, TypeRef Type) : Symbol { }
-public sealed record ParamSymbol(string Name, TypeRef Type) : Symbol { }
-public sealed record LabelSymbol(string Name) : Symbol { }
-public sealed record TypeSymbol(string Name) : Symbol { }
+using fuge.Verification;
 
 public sealed class VerifiedModule
 {
-    internal VerifiedModule(Module ast, IReadOnlyDictionary<Node, Symbol> resolved)
+    internal VerifiedModule(
+        ResolvedModule resolved,
+        ControlFlowAnalysis controlFlow,
+        InstructionAnalysis instructions)
     {
-        Ast = ast;
         Resolved = resolved;
+        ControlFlow = controlFlow;
+        Instructions = instructions;
     }
 
-    public Module Ast { get; }
+    public Module Ast => Resolved.Canonical.Ast;
+    public ResolvedModule Resolved { get; }
+    public ControlFlowAnalysis ControlFlow { get; }
+    public InstructionAnalysis Instructions { get; }
 
-    public IReadOnlyDictionary<Node, Symbol> Resolved { get; }
-
-    public Symbol Resolve(Operand o)
+    public CanonicalType TypeOf(Node node)
     {
-        if (Resolved.TryGetValue(o, out var symbol))
-        {
-            return symbol;
-        }
-        throw new KeyNotFoundException($"Operand not resolved: {o}");
+        return Instructions.TypeOf(node);
     }
 
-    public FunctionSymbol Resolve(Call call)
+    public AggregateSymbol ResolveAggregate(Field field)
     {
-        if (Resolved.TryGetValue(call, out var symbol) && symbol is FunctionSymbol fs)
-        {
-            return fs;
-        }
-        throw new KeyNotFoundException($"Call not resolved: {call}");
+        return Resolved.ResolveAggregate(field);
     }
-    public TypeSymbol TypeOf(Operand o)
+
+    public FunctionSymbol ResolveFunction(Call call)
     {
-        if (Resolved.TryGetValue(o, out var symbol) && symbol is TypeSymbol ts)
-        {
-            return ts;
-        }
-        throw new KeyNotFoundException($"Operand not resolved to a type: {o}");
+        return Resolved.ResolveFunction(call);
+    }
+
+    public VariableSymbol ResolveVariable(Var variable)
+    {
+        return Resolved.ResolveVariable(variable);
+    }
+
+    public VariableSymbol ResolveAssignment(Instruction instruction)
+    {
+        return Resolved.ResolveAssignment(instruction);
+    }
+
+    public LabelSymbol ResolveLabel(Terminator terminator, int index = 0)
+    {
+        return Resolved.ResolveLabel(terminator, index);
+    }
+
+    public FunctionControlFlowAnalysis ControlFlowFor(FuncDecl function)
+    {
+        return ControlFlow.Functions[function];
     }
 }
 
-
-static class Verifier
+public static class Verifier
 {
-    public static Result<VerifiedModule, Diagnostics> Verify(Module ast) { throw new NotImplementedException(); }
+    public static Result<VerifiedModule, Diagnostics> Verify(Module ast)
+    {
+        var typeAnalysis = TypeCanonicalizer.Canonicalize(ast);
+        if (typeAnalysis.Value is Failure<Diagnostics> typeFailure)
+        {
+            return new Failure<Diagnostics>(Order(typeFailure.Value));
+        }
 
-    public static void Emit(VerifiedModule m, TextWriter tw) { throw new NotImplementedException(); }
+        var canonical = ((Success<CanonicalModule>)typeAnalysis.Value).Value;
+        var resolution = ResolutionPass.Resolve(canonical);
+        if (resolution.Value is Failure<Diagnostics> resolutionFailure)
+        {
+            return new Failure<Diagnostics>(Order(resolutionFailure.Value));
+        }
+
+        var resolved = ((Success<ResolvedModule>)resolution.Value).Value;
+        var controlFlowResult = ControlFlowPass.Analyze(resolved);
+        var instructionResult = InstructionPass.Analyze(resolved);
+        var diagnostics = new List<Diagnostic>();
+        if (controlFlowResult.Value is Failure<Diagnostics> controlFlowFailure)
+        {
+            diagnostics.AddRange(controlFlowFailure.Value.Items);
+        }
+        if (instructionResult.Value is Failure<Diagnostics> instructionFailure)
+        {
+            diagnostics.AddRange(instructionFailure.Value.Items);
+        }
+
+        if (diagnostics.Count > 0)
+        {
+            return new Failure<Diagnostics>(
+                new Diagnostics(
+                    diagnostics
+                        .OrderBy(item => item.Span.Start)
+                        .ThenBy(item => item.Span.End)
+                        .ThenBy(item => item.Code, StringComparer.Ordinal)));
+        }
+
+        var controlFlow = ((Success<ControlFlowAnalysis>)controlFlowResult.Value).Value;
+        var instructions = ((Success<InstructionAnalysis>)instructionResult.Value).Value;
+        return new Success<VerifiedModule>(
+            new VerifiedModule(resolved, controlFlow, instructions));
+    }
+
+    private static Diagnostics Order(Diagnostics diagnostics)
+    {
+        return new Diagnostics(
+            diagnostics.Items
+                .OrderBy(item => item.Span.Start)
+                .ThenBy(item => item.Span.End)
+                .ThenBy(item => item.Code, StringComparer.Ordinal));
+    }
 }

@@ -14,6 +14,8 @@ public sealed class CEmitterTests
         var success = Assert.IsType<Success<string>>(compilation.C.Value);
         var c = success.Value;
 
+        Assert.Contains("// Verification completed before emission.", c);
+        Assert.DoesNotContain("not guaranteed to be UB-safe", c);
         Assert.Contains("#include <stdint.h>", c);
         Assert.Contains("struct fuge_Point", c);
         Assert.Contains("uint64_t fuge_sum(uintptr_t fuge_p, uint64_t fuge_n)", c);
