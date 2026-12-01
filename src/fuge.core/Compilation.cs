@@ -4,24 +4,44 @@ using fuge.AST;
 using fuge.Parsing;
 
 
+/// <summary>
+/// Implementation of the compilation pipeline. 
+/// Each step sets the corresponding property and requests data from previous steps (which are then in turn lasily created).
+/// </summary>
 public sealed class Compilation
 {
-    public Source Source { get; }
     readonly Lazy<LexerResult> _lexerResult;
     readonly Lazy<Module> _ast;
     readonly Lazy<Result<VerifiedModule, Diagnostics>> _bound;
 
+    /// <summary>
+    /// set in the constructor.
+    /// </summary>
+    public Source Source { get; }
+
+    /// <summary>
+    /// The result of the lexical analysis step created layzily by calling Lexer.Lex on the source.
+    /// </summary>
     public LexerResult LexerResult => _lexerResult.Value;
-    public Token[] Tokens => LexerResult.Tokens;
-    public int[] LineIndex => LexerResult.LineIndex;
+
+    /// <summary>
+    /// The abstract syntax tree produced by the parsing step. 
+    /// Lazily created by calling Grammar.Parse on the tokens from the lexical analysis step.
+    /// </summary>
     public Module Ast => _ast.Value;
+
+    /// <summary>
+    /// The result of the binding and verification step.
+    /// Lazily created by calling Verifier.Verify on the abstract syntax tree.
+    /// </summary>
     public Result<VerifiedModule, Diagnostics> Bound => _bound.Value;
+
 
     public Compilation(Source source)
     {
         Source = source;
         _lexerResult = new(() => Lexer.Lex(Source));
-        _ast = new(() => Grammar.Parse(Tokens));
+        _ast = new(() => Grammar.Parse(LexerResult.Tokens));
         _bound = new(() => Verifier.Verify(Ast));
     }
 
