@@ -1,10 +1,11 @@
 ﻿using fuge;
 using fuge.Parsing;
 using fuge.Verification;
+using System.Diagnostics;
 
 
 var cmd = args.Length > 0 ? args[0] : "parse";
-var path = args.Length > 1 ? args[1] : "../../../../../examples/example1.fuge";
+var path = args.Length > 1 ? args[1] : "../../../../../examples/pointer-example.fuge";
 
 
 var compilation = new Compilation(Source.FromFile(path));
@@ -32,6 +33,10 @@ switch (cmd)
     case "emit":
     case "c":
         EmitDemo(compilation);
+        break;
+
+    case "compile":
+        CompileDemo(compilation, args.Length > 2 ? args[2] : null);
         break;
 
     default:
@@ -123,5 +128,71 @@ static void EmitDemo(Compilation compilation)
             }
             Environment.ExitCode = 1;
             break;
+    }
+}
+
+static void CompileDemo(Compilation compilation, string? outputPath)
+{
+    if (compilation.C.Value is Failure<Diagnostics> failure)
+    {
+        foreach (var diagnostic in failure.Value.Items)
+        {
+            Console.Error.WriteLine(
+                $"{compilation.GetPosition(diagnostic)}: "
+                + $"{diagnostic.Code} {diagnostic.Severity}: {diagnostic.Message}");
+        }
+
+        Environment.ExitCode = 1;
+        return;
+    }
+
+    var success = (Success<string>)compilation.C.Value;
+    var cPath = Path.GetTempFileName();
+    var compiler = Environment.GetEnvironmentVariable("FUGE_CC")
+        ?? Environment.GetEnvironmentVariable("CC")
+        ?? "cc";
+    var executable = outputPath
+        ?? Path.Combine(
+            Environment.CurrentDirectory,
+            $"{Path.GetFileNameWithoutExtension(compilation.Source.Path)}.o");
+
+    try
+    {
+        File.WriteAllText(cPath, success.Value);
+        var startInfo = new ProcessStartInfo
+        {
+            FileName = compiler,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            UseShellExecute = false,
+        };
+        startInfo.ArgumentList.Add("-std=c11");
+        startInfo.ArgumentList.Add("-c");
+        startInfo.ArgumentList.Add("-fwrapv");
+        startInfo.ArgumentList.Add("-fno-strict-aliasing");
+        startInfo.ArgumentList.Add("-fno-delete-null-pointer-checks");
+        startInfo.ArgumentList.Add("-x");
+        startInfo.ArgumentList.Add("c");
+        startInfo.ArgumentList.Add(cPath);
+        startInfo.ArgumentList.Add("-o");
+        startInfo.ArgumentList.Add(executable);
+
+        using var process = Process.Start(startInfo)
+            ?? throw new InvalidOperationException($"Could not start C compiler '{compiler}'.");
+        var standardOutput = process.StandardOutput.ReadToEndAsync();
+        var standardError = process.StandardError.ReadToEndAsync();
+        process.WaitForExit();
+        Console.Out.Write(standardOutput.GetAwaiter().GetResult());
+        Console.Error.Write(standardError.GetAwaiter().GetResult());
+
+        Environment.ExitCode = process.ExitCode;
+        if (process.ExitCode == 0)
+        {
+            Console.WriteLine($"Compiled: {executable}");
+        }
+    }
+    finally
+    {
+        File.Delete(cPath);
     }
 }

@@ -71,7 +71,11 @@ dotnet run --project src/fuge -- parse examples/pointer-example.fuge
 dotnet run --project src/fuge -- types examples/pointer-example.fuge
 dotnet run --project src/fuge -- resolve examples/pointer-example.fuge
 dotnet run --project src/fuge -- emit examples/pointer-example.fuge
+dotnet run --project src/fuge -- compile examples/pointer-example.fuge fuge-example.o
 ```
+
+`compile` uses `FUGE_CC`, then `CC`, then `cc`, and passes the pinned compiler
+flags from [DESIGN.md](DESIGN.md).
 
 ## Language sketch
 
