@@ -78,6 +78,22 @@ public sealed record ResolvedModule
         return Resolve<VariableSymbol>(variable);
     }
 
+    public VariableSymbol ResolveVariableSymbol(Addr address)
+    {
+        return Resolve<VariableSymbol>(address);
+    }
+
+    public CanonicalType ResolveOperandType(Operand operand)
+    {
+        return operand switch
+        {
+            Var variable => ResolveVariable(variable).Type,
+            Int => CanonicalTypes.I64,
+            Float => CanonicalTypes.F64,
+            _ => throw new NotSupportedException(),
+        };
+    }
+
     public VariableSymbol ResolveAssignment(Instruction instruction)
     {
         return Resolve<VariableSymbol>(instruction);

@@ -29,6 +29,11 @@ switch (cmd)
         ResolveDemo(compilation);
         break;
 
+    case "emit":
+    case "c":
+        EmitDemo(compilation);
+        break;
+
     default:
         Console.WriteLine($"Unknown command: {cmd}");
         break;
@@ -98,6 +103,25 @@ static void ResolveDemo(Compilation compilation)
                     $"{compilation.GetPosition(diagnostic)}: "
                     + $"{diagnostic.Code} {diagnostic.Severity}: {diagnostic.Message}");
             }
+            break;
+    }
+}
+
+static void EmitDemo(Compilation compilation)
+{
+    switch (compilation.C.Value)
+    {
+        case Success<string> success:
+            Console.Write(success.Value);
+            break;
+        case Failure<Diagnostics> failure:
+            foreach (var diagnostic in failure.Value.Items)
+            {
+                Console.Error.WriteLine(
+                    $"{compilation.GetPosition(diagnostic)}: "
+                    + $"{diagnostic.Code} {diagnostic.Severity}: {diagnostic.Message}");
+            }
+            Environment.ExitCode = 1;
             break;
     }
 }

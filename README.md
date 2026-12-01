@@ -34,11 +34,14 @@ The repository currently implements:
 - parsing into a source-spanned AST;
 - structured diagnostics;
 - canonical type analysis and operation signatures;
-- module/function name resolution; and
+- module/function name resolution;
+- an initial C emitter for resolved primitive/pointer control-flow examples; and
 - `Compilation` as the lazy pipeline entry point.
 
-Control-flow analysis, full instruction verification, and C lowering are still
-in progress.
+The C emitter is an unchecked vertical slice: it requires canonicalization and
+name resolution to succeed, but it does not yet replace the incomplete CFG and
+instruction verifier. It currently supports primitive/pointer examples and must
+not be used as proof that emitted C is UB-safe.
 
 ## Repository layout
 
@@ -67,6 +70,7 @@ dotnet run --project src/fuge -- lex examples/pointer-example.fuge
 dotnet run --project src/fuge -- parse examples/pointer-example.fuge
 dotnet run --project src/fuge -- types examples/pointer-example.fuge
 dotnet run --project src/fuge -- resolve examples/pointer-example.fuge
+dotnet run --project src/fuge -- emit examples/pointer-example.fuge
 ```
 
 ## Language sketch
