@@ -1,0 +1,43 @@
+union Bits {
+  bytes: [4 x i8],
+  view: slice i8
+}
+
+func all(p: ptr, n: i64) -> i64 {
+  var a: i8, b: i8, c: i1, value: f64, result: i64
+  slot target: i8
+entry:
+  a = b
+  a = -1
+  value = 1.5
+  a = not b
+  a = add b, 1
+  result = ext.u i64, a
+  a = load i8, p
+  p = field p, Bits, bytes
+  p = elemaddr p, i8, 0
+  p = addr target
+  p = slice::make p, n
+  p = slice::of p, [4 x i8]
+  p = slice::ptr p
+  result = slice::len p
+  p = slice::sub p, 0, n
+  a = elem::load p, 0
+  result = call helper(a, n)
+  result = call::ind p(result) : (i64) -> i64
+  store i8, p, a
+   elem::store p, 0, a
+  call helper(a, n)
+  switch a, default, [0: zero, 0x2: two]
+zero:
+  ret result
+two:
+  br c, zero, default
+default:
+  trap
+}
+
+func helper(a: i8, n: i64) -> i64 {
+entry:
+  ret n
+}

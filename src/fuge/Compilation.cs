@@ -27,7 +27,17 @@ public sealed class Compilation
 
     public string GetPosition(Node node)
     {
-        var (Line, Column) = LexerResult.GetLineColumn(node.Span.Start);
-        return $"{Source.Path}({Line}, {Column})";
+        return GetPosition(node.Span);
+    }
+
+    public string GetPosition(Diagnostic diagnostic)
+    {
+        return GetPosition(diagnostic.Span);
+    }
+
+    public string GetPosition(TextSpan span)
+    {
+        var (line, column) = LexerResult.GetLineColumn(span.Start);
+        return $"{Source.Path}({line}, {column})";
     }
 }

@@ -60,11 +60,3 @@ static class Verifier
 
     public static void Emit(VerifiedModule m, TextWriter tw) { throw new NotImplementedException(); }
 }
-
-public record Diagnostics(string Summary, (int Line, int Column) Locations);
-
-
-public record Success<T>(T Value);
-public record Failure(string Message);
-
-public union Result<TSuccess, TFailure>(Success<TSuccess>, Failure);
