@@ -24,6 +24,8 @@ public sealed class CEmitter(ResolvedModule module, string sourcePath)
         _output.AppendLine("#include <string.h>");
         _output.AppendLine();
 
+        EmitLayoutTypes();
+
         foreach (var declaration in _module.Canonical.Ast.Declarations)
         {
             EmitDeclaration(declaration);
@@ -31,6 +33,55 @@ public sealed class CEmitter(ResolvedModule module, string sourcePath)
         }
 
         return _output.ToString();
+    }
+
+    private void EmitLayoutTypes()
+    {
+        var emitted = new HashSet<CanonicalType>();
+        foreach (var type in _module.Canonical.Types.Values
+            .OrderBy(type => type.DisplayName, StringComparer.Ordinal))
+        {
+            EmitLayoutType(type, emitted);
+        }
+        if (emitted.Count > 0)
+        {
+            _output.AppendLine();
+        }
+    }
+
+    private void EmitLayoutType(CanonicalType type, ISet<CanonicalType> emitted)
+    {
+        if (!emitted.Add(type))
+        {
+            return;
+        }
+
+        switch (type)
+        {
+            case ArrayType array:
+                EmitLayoutType(array.ElementType, emitted);
+                _output.Append("struct ")
+                    .Append(LayoutTypeName(array))
+                    .AppendLine(" {");
+                _output.Append("  ")
+                    .Append(CType(array.ElementType))
+                    .Append(" values[")
+                    .Append(array.Length)
+                    .AppendLine("];");
+                _output.AppendLine("};");
+                break;
+            case SliceType slice:
+                EmitLayoutType(slice.ElementType, emitted);
+                _output.Append("struct ")
+                    .Append(LayoutTypeName(slice))
+                    .AppendLine(" {");
+                _output.Append("  ")
+                    .Append(CType(slice.ElementType))
+                    .AppendLine(" *p;");
+                _output.AppendLine("  uint64_t n;");
+                _output.AppendLine("};");
+                break;
+        }
     }
 
     private void EmitDeclaration(Decl declaration)
@@ -212,6 +263,30 @@ public sealed class CEmitter(ResolvedModule module, string sourcePath)
                     .Append(Mangle(slot.Name))
                     .AppendLine(";");
                 break;
+            case SliceMake make:
+                EmitSliceMake(name, make, target.Type);
+                break;
+            case SliceOf of:
+                EmitSliceOf(name, of, target.Type);
+                break;
+            case SlicePtr slice:
+                _output.Append(name)
+                    .Append(" = (uintptr_t)")
+                    .Append(EmitOperand(slice.Slice))
+                    .AppendLine(".p;");
+                break;
+            case SliceLen slice:
+                _output.Append(name)
+                    .Append(" = ")
+                    .Append(EmitOperand(slice.Slice))
+                    .AppendLine(".n;");
+                break;
+            case SliceSub sub:
+                EmitSliceSub(name, sub, target.Type);
+                break;
+            case ElemLoad load:
+                EmitElemLoad(name, load, target.Type);
+                break;
             case Call call:
                 _output.Append(name).Append(" = ").Append(EmitCall(call)).AppendLine(";");
                 break;
@@ -239,6 +314,9 @@ public sealed class CEmitter(ResolvedModule module, string sourcePath)
             case Call call:
                 _output.Append(EmitCall(call)).AppendLine(";");
                 break;
+            case StoreElem store:
+                EmitElemStore(store);
+                break;
             default:
                 throw new NotSupportedException($"C emission for effect '{rhs.GetType().Name}' is not implemented.");
         }
@@ -253,6 +331,126 @@ public sealed class CEmitter(ResolvedModule module, string sourcePath)
             .Append(", sizeof(")
             .Append(CType(targetType))
             .AppendLine("));");
+    }
+
+    private void EmitSliceMake(string target, SliceMake make, CanonicalType targetType)
+    {
+        var slice = (SliceType)targetType;
+        var pointer = EmitOperand(make.Pointer);
+        var length = EmitOperand(make.Length);
+        _output.Append("if (")
+            .Append(pointer)
+            .Append(" % _Alignof(")
+            .Append(CType(slice.ElementType))
+            .AppendLine(") != 0) __builtin_trap();");
+        _output.Append("  ")
+            .Append(target)
+            .Append(" = (struct ")
+            .Append(LayoutTypeName(slice))
+            .Append("){ (")
+            .Append(CType(slice.ElementType))
+            .Append(" *)")
+            .Append(pointer)
+            .Append(", ")
+            .Append(length)
+            .AppendLine(" };");
+    }
+
+    private void EmitSliceOf(string target, SliceOf of, CanonicalType targetType)
+    {
+        var slice = (SliceType)targetType;
+        var array = (ArrayType)_module.Canonical.Types[of.Type];
+        _output.Append(target)
+            .Append(" = (struct ")
+            .Append(LayoutTypeName(slice))
+            .Append("){ (")
+            .Append(CType(slice.ElementType))
+            .Append(" *)")
+            .Append(EmitOperand(of.Pointer))
+            .Append(", ")
+            .Append(array.Length)
+            .AppendLine(" };");
+    }
+
+    private void EmitSliceSub(string target, SliceSub sub, CanonicalType targetType)
+    {
+        var slice = (SliceType)targetType;
+        var source = EmitOperand(sub.Slice);
+        var low = EmitOperand(sub.Low);
+        var high = EmitOperand(sub.High);
+        _output.Append("if (")
+            .Append(low)
+            .Append(" > ")
+            .Append(high)
+            .Append(" || ")
+            .Append(high)
+            .Append(" > ")
+            .Append(source)
+            .AppendLine(".n) __builtin_trap();");
+        _output.Append("  ")
+            .Append(target)
+            .Append(" = (struct ")
+            .Append(LayoutTypeName(slice))
+            .Append("){ ")
+            .Append(source)
+            .Append(".p + ")
+            .Append(low)
+            .Append(", ")
+            .Append(high)
+            .Append(" - ")
+            .Append(low)
+            .AppendLine(" };");
+    }
+
+    private void EmitElemLoad(string target, ElemLoad load, CanonicalType targetType)
+    {
+        var slice = EmitOperand(load.Slice);
+        var index = EmitOperand(load.Index);
+        _output.Append("if (")
+            .Append(index)
+            .Append(" >= ")
+            .Append(slice)
+            .AppendLine(".n) __builtin_trap();");
+        _output.Append("  memcpy(&")
+            .Append(target)
+            .Append(", &")
+            .Append(slice)
+            .Append(".p[")
+            .Append(index)
+            .Append("], sizeof(")
+            .Append(CType(targetType))
+            .AppendLine("));");
+    }
+
+    private void EmitElemStore(StoreElem store)
+    {
+        var slice = EmitOperand(store.Slice);
+        var index = EmitOperand(store.Index);
+        var sliceType = (SliceType)_module.ResolveOperandType(store.Slice);
+        var elementType = sliceType.ElementType;
+        _output.Append("if (")
+            .Append(index)
+            .Append(" >= ")
+            .Append(slice)
+            .AppendLine(".n) __builtin_trap();");
+        _output.Append("  memcpy(&")
+            .Append(slice)
+            .Append(".p[")
+            .Append(index)
+            .Append("], &")
+            .Append(EmitAddressableOperand(store.Value, elementType))
+            .Append(", sizeof(")
+            .Append(CType(elementType))
+            .AppendLine("));");
+    }
+
+    private string EmitAddressableOperand(Operand operand, CanonicalType type)
+    {
+        return operand switch
+        {
+            Var => EmitOperand(operand),
+            _ => $"({CType(type)}){{ {EmitOperand(operand)} }}",
+        };
     }
 
     private string EmitUnary(UnaryOperation operation)
@@ -425,8 +623,8 @@ public sealed class CEmitter(ResolvedModule module, string sourcePath)
             FloatingPointType floatingPoint => floatingPoint.Bits == 32 ? "float" : "double",
             PointerType => "uintptr_t",
             AggregateType aggregate => $"{(aggregate.Kind == AggregateKind.Struct ? "struct" : "union")} {Mangle(aggregate.Name)}",
-            SliceType => throw new NotSupportedException("Slice C types are not implemented in this vertical slice."),
-            ArrayType => throw new NotSupportedException("Arrays must be emitted in declaration context."),
+            SliceType slice => $"struct {LayoutTypeName(slice)}",
+            ArrayType array => $"struct {LayoutTypeName(array)}",
             _ => throw new NotSupportedException($"C type mapping for '{type.GetType().Name}' is unavailable."),
         };
     }
@@ -450,6 +648,30 @@ public sealed class CEmitter(ResolvedModule module, string sourcePath)
                 _ => throw new InvalidOperationException(),
             },
             _ => throw new InvalidOperationException($"Type '{type.DisplayName}' is not an integer."),
+        };
+    }
+
+    private static string LayoutTypeName(CanonicalType type)
+    {
+        return type switch
+        {
+            SliceType slice => $"fuge_slice_{TypeSuffix(slice.ElementType)}",
+            ArrayType array => $"fuge_array_{array.Length}_{TypeSuffix(array.ElementType)}",
+            _ => throw new InvalidOperationException(),
+        };
+    }
+
+    private static string TypeSuffix(CanonicalType type)
+    {
+        return type switch
+        {
+            IntegerType integer => $"i{integer.Bits}",
+            FloatingPointType floatingPoint => $"f{floatingPoint.Bits}",
+            PointerType => "ptr",
+            AggregateType aggregate => Mangle(aggregate.Name),
+            SliceType slice => $"slice_{TypeSuffix(slice.ElementType)}",
+            ArrayType array => $"array_{array.Length}_{TypeSuffix(array.ElementType)}",
+            _ => throw new NotSupportedException(),
         };
     }
 }
