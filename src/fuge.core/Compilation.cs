@@ -55,8 +55,8 @@ public sealed class Compilation
         _ast = new(() => Grammar.Parse(LexerResult.Tokens));
         _typeAnalysis = new(() => TypeCanonicalizer.Canonicalize(Ast));
         _resolution = new(() => Resolve(TypeAnalysis));
-        _c = new(() => EmitC(Resolution, Source.Path));
         _bound = new(() => Verifier.Verify(Ast));
+        _c = new(() => EmitC(Bound, Source.Path));
     }
 
     private static Result<ResolvedModule, Diagnostics> Resolve(
@@ -71,13 +71,13 @@ public sealed class Compilation
     }
 
     private static Result<string, Diagnostics> EmitC(
-        Result<ResolvedModule, Diagnostics> resolution,
+        Result<VerifiedModule, Diagnostics> verification,
         string sourcePath)
     {
-        return resolution.Value switch
+        return verification.Value switch
         {
-
-            Success<ResolvedModule> success => new Success<string>(new CEmitter(success.Value, sourcePath).Emit()),
+            Success<VerifiedModule> success => new Success<string>(
+                new CEmitter(success.Value.Resolved, sourcePath).Emit()),
             Failure<Diagnostics> failure => new Failure<Diagnostics>(failure.Value),
             _ => throw new InvalidOperationException(),
         };
