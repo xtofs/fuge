@@ -604,7 +604,8 @@ public static class InstructionPass
                 parameters[index],
                 resolved,
                 types,
-                diagnostics);
+                diagnostics,
+                DiagnosticCodes.InvalidCall);
             if (value is null)
             {
                 return null;
@@ -641,7 +642,8 @@ public static class InstructionPass
         CanonicalType? expected,
         ResolvedModule resolved,
         IDictionary<Node, CanonicalType> types,
-        ICollection<Diagnostic> diagnostics)
+        ICollection<Diagnostic> diagnostics,
+        string typeMismatchCode = DiagnosticCodes.OperandTypeMismatch)
     {
         CanonicalType? result = null;
         switch (operand)
@@ -677,7 +679,7 @@ public static class InstructionPass
                 }
                 else
                 {
-                    AddOperandMismatch(operand, expected, diagnostics);
+                    AddOperandMismatch(operand, expected, typeMismatchCode, diagnostics);
                 }
                 break;
             case Float:
@@ -691,7 +693,7 @@ public static class InstructionPass
                 }
                 else
                 {
-                    AddOperandMismatch(operand, expected, diagnostics);
+                    AddOperandMismatch(operand, expected, typeMismatchCode, diagnostics);
                 }
                 break;
         }
@@ -699,7 +701,7 @@ public static class InstructionPass
         if (result is not null && expected is not null && result != expected)
         {
             AddDiagnostic(
-                DiagnosticCodes.OperandTypeMismatch,
+                typeMismatchCode,
                 $"Operand has type '{result.DisplayName}', expected '{expected.DisplayName}'.",
                 operand.Span,
                 diagnostics);
@@ -856,10 +858,11 @@ public static class InstructionPass
     private static void AddOperandMismatch(
         Operand operand,
         CanonicalType expected,
+        string code,
         ICollection<Diagnostic> diagnostics)
     {
         AddDiagnostic(
-            DiagnosticCodes.OperandTypeMismatch,
+            code,
             $"Operand cannot be converted implicitly to '{expected.DisplayName}'.",
             operand.Span,
             diagnostics);

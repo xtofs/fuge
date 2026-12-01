@@ -6,7 +6,7 @@ using fuge.Parsing;
 public sealed class CCompilerIntegrationTests
 {
     [Fact]
-    public void VerifiedPointerExampleCompilesAsC11()
+    public async Task VerifiedPointerExampleCompilesAsC11()
     {
         var compiler = FindCompiler();
         if (compiler is null)
@@ -60,7 +60,7 @@ public sealed class CCompilerIntegrationTests
 
             Assert.True(
                 process.ExitCode == 0,
-                $"{standardOutput.GetAwaiter().GetResult()}{standardError.GetAwaiter().GetResult()}");
+                $"{await standardOutput}{await standardError}");
             Assert.True(File.Exists(objectPath));
         }
         finally

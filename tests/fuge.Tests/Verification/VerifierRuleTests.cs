@@ -2,6 +2,7 @@ namespace fuge.Tests.Verification;
 
 using fuge.AST;
 using fuge.Parsing;
+using fuge.Verification;
 
 public sealed class VerifierRuleTests
 {
