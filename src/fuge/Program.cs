@@ -1,5 +1,6 @@
 ﻿using fuge;
 using fuge.Parsing;
+using fuge.Verification;
 
 
 var cmd = args.Length > 0 ? args[0] : "parse";
@@ -18,6 +19,10 @@ switch (cmd)
     case "parse":
     case "ast":
         ParseDemo(compilation);
+        break;
+
+    case "types":
+        TypesDemo(compilation);
         break;
 
     default:
@@ -43,5 +48,34 @@ static void ParseDemo(Compilation compilation)
     var module = compilation.Ast;
     {
         TreeFormatter.Write(module, Console.Out, compilation);
+    }
+}
+
+static void TypesDemo(Compilation compilation)
+{
+    switch (compilation.TypeAnalysis.Value)
+    {
+        case Success<CanonicalModule> success:
+            foreach (var aggregate in success.Value.Aggregates.Values.OrderBy(type => type.Name))
+            {
+                Console.WriteLine($"{aggregate.Kind} {aggregate.DisplayName}");
+            }
+
+            foreach (var (function, signature) in success.Value.Functions)
+            {
+                var parameters = string.Join(", ", signature.Parameters.Select(type => type.DisplayName));
+                var result = signature.ReturnType?.DisplayName ?? "void";
+                Console.WriteLine($"func {function.Name}({parameters}) -> {result}");
+            }
+            break;
+
+        case Failure<Diagnostics> failure:
+            foreach (var diagnostic in failure.Value.Items)
+            {
+                Console.WriteLine(
+                    $"{compilation.GetPosition(diagnostic)}: "
+                    + $"{diagnostic.Code} {diagnostic.Severity}: {diagnostic.Message}");
+            }
+            break;
     }
 }
