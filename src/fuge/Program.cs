@@ -5,6 +5,7 @@ using fuge.Verification;
 
 var cmd = args.Length > 0 ? args[0] : "parse";
 var path = args.Length > 1 ? args[1] : "../../../../../examples/pointer-example.fuge";
+var outputPath = args.Length > 2 ? args[2] : null;
 
 
 var compilation = new Compilation(Source.FromFile(path));
@@ -13,29 +14,29 @@ switch (cmd)
 {
     case "tokenize":
     case "lex":
-        LexDemo(compilation);
+        RunLexing(compilation);
         break;
 
     case "parse":
     case "ast":
-        ParseDemo(compilation);
+        RunParsing(compilation);
         break;
 
     case "types":
-        TypesDemo(compilation);
+        RunTypeVerification(compilation);
         break;
 
     case "resolve":
-        ResolveDemo(compilation);
+        RunSymbolResolution(compilation);
         break;
 
     case "emit":
     case "c":
-        EmitDemo(compilation);
+        RunEmit(compilation, outputPath);
         break;
 
     case "compile":
-        CompileDemo(compilation, args.Length > 2 ? args[2] : null);
+        RunCompile(compilation, outputPath);
         break;
 
     default:
@@ -43,7 +44,7 @@ switch (cmd)
         break;
 }
 
-static void LexDemo(Compilation compilation)
+static void RunLexing(Compilation compilation)
 {
     if (compilation.Lexing.Value is Failure<Diagnostics> failure)
     {
@@ -61,7 +62,7 @@ static void LexDemo(Compilation compilation)
     }
 }
 
-static void ParseDemo(Compilation compilation)
+static void RunParsing(Compilation compilation)
 {
     if (compilation.Parsing.Value is Failure<Diagnostics> failure)
     {
@@ -87,7 +88,7 @@ static void PrintDiagnostics(Compilation compilation, Diagnostics diagnostics)
     }
 }
 
-static void TypesDemo(Compilation compilation)
+static void RunTypeVerification(Compilation compilation)
 {
     switch (compilation.TypeAnalysis.Value)
     {
@@ -116,7 +117,7 @@ static void TypesDemo(Compilation compilation)
     }
 }
 
-static void ResolveDemo(Compilation compilation)
+static void RunSymbolResolution(Compilation compilation)
 {
     switch (compilation.Resolution.Value)
     {
@@ -134,8 +135,23 @@ static void ResolveDemo(Compilation compilation)
     }
 }
 
-static void EmitDemo(Compilation compilation)
+static void RunEmit(Compilation compilation, string? outputPath)
 {
+    if (outputPath is not null)
+    {
+        switch (compilation.EmitToFile(outputPath))
+        {
+            case Success<string> success:
+                Console.WriteLine($"Emitted: {success.Value}");
+                break;
+            case Failure<Diagnostics> failure:
+                PrintDiagnostics(compilation, failure.Value);
+                Environment.ExitCode = 1;
+                break;
+        }
+        return;
+    }
+
     switch (compilation.C.Value)
     {
         case Success<string> success:
@@ -153,9 +169,9 @@ static void EmitDemo(Compilation compilation)
     }
 }
 
-static void CompileDemo(Compilation compilation, string? outputPath)
+static void RunCompile(Compilation compilation, string? outputPath)
 {
-    var result = compilation.CompileObject(outputPath);
+    var result = compilation.CompileToObject(outputPath);
     if (result.Value is Failure<Diagnostics> failure)
     {
         foreach (var diagnostic in failure.Value.Items)

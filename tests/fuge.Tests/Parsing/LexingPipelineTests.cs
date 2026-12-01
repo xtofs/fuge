@@ -17,7 +17,7 @@ public sealed class LexingPipelineTests
         var verification = Assert.IsType<Failure<Diagnostics>>(compilation.Bound.Value);
         var c = Assert.IsType<Failure<Diagnostics>>(compilation.C.Value);
         var objectResult = Assert.IsType<Failure<Diagnostics>>(
-            compilation.CompileObject().Value);
+            compilation.CompileToObject().Value);
 
         var diagnostic = Assert.Single(lexing.Value.Items);
         Assert.Equal("FUGE-LEX-001", diagnostic.Code);

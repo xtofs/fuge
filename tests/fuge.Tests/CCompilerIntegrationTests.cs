@@ -32,7 +32,7 @@ public sealed class CCompilerIntegrationTests
         try
         {
             var success = Assert.IsType<Success<ObjectCompilationResult>>(
-                compilation.CompileObject(
+                compilation.CompileToObject(
                     objectPath,
                     new CompilerOptions { Executable = compiler }).Value);
 

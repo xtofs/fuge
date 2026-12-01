@@ -165,29 +165,42 @@ public sealed class Compilation
 
     public string GetPosition(TextSpan span)
     {
-        if (Lexing.Value is Success<LexerResult> success)
+
+        if (Lexing is Success<LexerResult> success)
         {
             var (line, column) = success.Value.GetLineColumn(span.Start);
             return $"{Source.Path}({line},{column})";
         }
 
-        var prefix = Source.Text.AsSpan(0, span.Start);
-        var fallbackLine = 1;
-        var previousNewLine = -1;
-        for (var index = 0; index < prefix.Length; index++)
-        {
-            if (prefix[index] == '\n')
-            {
-                fallbackLine++;
-                previousNewLine = index;
-            }
-        }
-
-        var fallbackColumn = span.Start - previousNewLine;
-        return $"{Source.Path}({fallbackLine},{fallbackColumn})";
+        var (sLine, sColumn) = Source.PositionFromSource(span);
+        return $"{Source.Path}({sLine},{sColumn})";
     }
 
-    public Result<ObjectCompilationResult, Diagnostics> CompileObject(
+    public Result<string, Diagnostics> EmitToFile(string outputPath)
+    {
+        if (string.IsNullOrWhiteSpace(outputPath))
+        {
+            throw new ArgumentException("Output path must not be empty.", nameof(outputPath));
+        }
+
+        if (C.Value is Failure<Diagnostics> failure)
+        {
+            return new Failure<Diagnostics>(failure.Value);
+        }
+
+        var fullPath = Path.GetFullPath(outputPath);
+        var directory = Path.GetDirectoryName(fullPath);
+        if (directory is not null)
+        {
+            Directory.CreateDirectory(directory);
+        }
+
+        File.WriteAllText(fullPath, ((Success<string>)C.Value).Value);
+        return new Success<string>(fullPath);
+    }
+
+
+    public Result<ObjectCompilationResult, Diagnostics> CompileToObject(
         string? outputPath = null,
         CompilerOptions? options = null)
     {
