@@ -45,4 +45,59 @@ public sealed class CEmitterTests
 
         Assert.Contains(failure.Value.Items, diagnostic => diagnostic.Code == "FUGE-RESOLVE-007");
     }
+
+    [Fact]
+    public void EmitsSliceRepresentationAndOperations()
+    {
+        var compilation = new Compilation(
+            Source.FromFile(
+                Path.Combine(
+                    AppContext.BaseDirectory,
+                    "..",
+                    "..",
+                    "..",
+                    "..",
+                    "..",
+                    "examples",
+                    "slice-example.fuge")));
+
+        var generated = Assert.IsType<Success<string>>(compilation.C.Value).Value;
+
+        Assert.Contains("struct fuge_slice_i8 {", generated);
+        Assert.Contains("uint8_t *p;", generated);
+        Assert.Contains("struct fuge_slice_i8 fuge_s;", generated);
+        Assert.Contains("fuge_n = fuge_s.n;", generated);
+        Assert.Contains("if (fuge_i >= fuge_s.n) __builtin_trap();", generated);
+        Assert.Contains("if (fuge_p % _Alignof(uint8_t) != 0) __builtin_trap();", generated);
+        Assert.Contains("fuge_s = (struct fuge_slice_i8){ (uint8_t *)fuge_p, fuge_len };", generated);
+        Assert.Contains("if (1 > fuge_len || fuge_len > fuge_s.n) __builtin_trap();", generated);
+        Assert.Contains("fuge_t = (struct fuge_slice_i8){ fuge_s.p + 1, fuge_len - 1 };", generated);
+    }
+
+    [Fact]
+    public void EmitsAllRemainingSliceOperations()
+    {
+        var compilation = new Compilation(
+            new Source(
+                "slice-operations.fuge",
+                """
+                func update(p: ptr) -> i8 {
+                  var slice: slice i8, value: i8
+                entry:
+                  slice = slice::of p, [4 x i8]
+                  p = slice::ptr slice
+                  elem::store slice, 0, 7
+                  value = elem::load slice, 0
+                  ret value
+                }
+                """));
+
+        var generated = Assert.IsType<Success<string>>(compilation.C.Value).Value;
+
+        Assert.Contains("fuge_slice = (struct fuge_slice_i8){ (uint8_t *)fuge_p, 4 };", generated);
+        Assert.Contains("fuge_p = (uintptr_t)fuge_slice.p;", generated);
+        Assert.Contains("if (0 >= fuge_slice.n) __builtin_trap();", generated);
+        Assert.Contains("memcpy(&fuge_slice.p[0], &(uint8_t){ 7 }, sizeof(uint8_t));", generated);
+        Assert.Contains("memcpy(&fuge_value, &fuge_slice.p[0], sizeof(uint8_t));", generated);
+    }
 }

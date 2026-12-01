@@ -46,8 +46,10 @@ public sealed class CCompilerIntegrationTests
         }
     }
 
-    [Fact]
-    public async Task VerifiedPointerExampleCompilesAsC11()
+    [Theory]
+    [InlineData("pointer-example.fuge")]
+    [InlineData("slice-example.fuge")]
+    public async Task VerifiedExamplesCompileAsC11(string fileName)
     {
         var compiler = FindCompiler();
         if (compiler is null)
@@ -65,7 +67,7 @@ public sealed class CCompilerIntegrationTests
                     "..",
                     "..",
                     "examples",
-                    "pointer-example.fuge")));
+                    fileName)));
         var generated = Assert.IsType<Success<string>>(compilation.C.Value).Value;
         var directory = Path.Combine(
             Path.GetTempPath(),
