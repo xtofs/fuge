@@ -155,4 +155,10 @@ public sealed record Float(double Value) : Operand
 public sealed record Var(string Name) : Operand
 {
     public override string NodeLabel => $"Var {Name}";
+
+    protected override bool PrintMembers(StringBuilder builder)
+    {
+        builder.Append($"Name = {Name}");
+        return true;
+    }
 }
