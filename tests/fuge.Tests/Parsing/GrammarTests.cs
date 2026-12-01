@@ -9,7 +9,8 @@ public sealed class GrammarTests
     public void ModuleParsesAllGrammarProductions()
     {
         var path = Path.Combine(AppContext.BaseDirectory, "TestData", "all-productions.fuge");
-        var result = Lexer.Lex(new Source(path, File.ReadAllText(path)));
+        var lexing = Lexer.Lex(new Source(path, File.ReadAllText(path)));
+        var result = Assert.IsType<Success<LexerResult>>(lexing.Value).Value;
         var tokens = result.Tokens;
 
         var parsed = Grammar.Module(tokens, out var module, out var remaining);

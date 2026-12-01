@@ -1,5 +1,6 @@
 namespace fuge;
 
+using System.Diagnostics;
 using fuge.AST;
 using fuge.Lowering;
 using fuge.Parsing;
@@ -7,13 +8,14 @@ using fuge.Verification;
 
 
 /// <summary>
-/// Implementation of the compilation pipeline. 
-/// Each step sets the corresponding property and requests data from previous steps (which are then in turn lasily created).
+/// Implementation of the compilation pipeline.
+/// Each step exposes the corresponding result and lazily requests data from
+/// preceding stages.
 /// </summary>
 public sealed class Compilation
 {
-    readonly Lazy<LexerResult> _lexerResult;
-    readonly Lazy<Module> _ast;
+    readonly Lazy<Result<LexerResult, Diagnostics>> _lexing;
+    readonly Lazy<Result<Module, Diagnostics>> _parsing;
     readonly Lazy<Result<CanonicalModule, Diagnostics>> _typeAnalysis;
     readonly Lazy<Result<ResolvedModule, Diagnostics>> _resolution;
     readonly Lazy<Result<string, Diagnostics>> _c;
@@ -27,13 +29,25 @@ public sealed class Compilation
     /// <summary>
     /// The result of the lexical analysis step created layzily by calling Lexer.Lex on the source.
     /// </summary>
-    public LexerResult LexerResult => _lexerResult.Value;
+    public Result<LexerResult, Diagnostics> Lexing => _lexing.Value;
+
+    public LexerResult LexerResult => Lexing.Value switch
+    {
+        Success<LexerResult> success => success.Value,
+        _ => throw new InvalidOperationException("Lexer diagnostics must be handled before accessing tokens."),
+    };
 
     /// <summary>
     /// The abstract syntax tree produced by the parsing step. 
     /// Lazily created by calling Grammar.Parse on the tokens from the lexical analysis step.
     /// </summary>
-    public Module Ast => _ast.Value;
+    public Result<Module, Diagnostics> Parsing => _parsing.Value;
+
+    public Module Ast => Parsing.Value switch
+    {
+        Success<Module> success => success.Value,
+        _ => throw new InvalidOperationException("Parser diagnostics must be handled before accessing the AST."),
+    };
 
     public Result<CanonicalModule, Diagnostics> TypeAnalysis => _typeAnalysis.Value;
 
@@ -51,12 +65,68 @@ public sealed class Compilation
     public Compilation(Source source)
     {
         Source = source;
-        _lexerResult = new(() => Lexer.Lex(Source));
-        _ast = new(() => Grammar.Parse(LexerResult.Tokens));
-        _typeAnalysis = new(() => TypeCanonicalizer.Canonicalize(Ast));
+        _lexing = new(() => Lex(Source));
+        _parsing = new(() => Parse(Lexing));
+        _typeAnalysis = new(() => AnalyzeTypes(Parsing));
         _resolution = new(() => Resolve(TypeAnalysis));
-        _bound = new(() => Verifier.Verify(Ast));
+        _bound = new(() => Verify(Parsing));
         _c = new(() => EmitC(Bound, Source.Path));
+    }
+
+    private static Result<LexerResult, Diagnostics> Lex(Source source)
+    {
+        return Lexer.Lex(source);
+    }
+
+    private static Result<Module, Diagnostics> Parse(
+        Result<LexerResult, Diagnostics> lexing)
+    {
+        if (lexing.Value is Failure<Diagnostics> failure)
+        {
+            return new Failure<Diagnostics>(failure.Value);
+        }
+
+        var tokens = ((Success<LexerResult>)lexing.Value).Value.Tokens;
+        if (Grammar.Module(tokens, out var module, out var remaining)
+            && remaining.IsEmpty)
+        {
+            return new Success<Module>(module);
+        }
+
+        var span = remaining.IsEmpty
+            ? tokens.Length == 0
+                ? new TextSpan(0, 0)
+                : tokens[^1].Span
+            : remaining[0].Span;
+        return new Failure<Diagnostics>(
+                new Diagnostics(
+                    new Diagnostic(
+                        "FUGE-PARSE-001",
+                        DiagnosticSeverity.Error,
+                        "Failed to parse module.",
+                        span)));
+    }
+
+    private static Result<CanonicalModule, Diagnostics> AnalyzeTypes(
+        Result<Module, Diagnostics> parsing)
+    {
+        return parsing.Value switch
+        {
+            Success<Module> success => TypeCanonicalizer.Canonicalize(success.Value),
+            Failure<Diagnostics> failure => new Failure<Diagnostics>(failure.Value),
+            _ => throw new InvalidOperationException(),
+        };
+    }
+
+    private static Result<VerifiedModule, Diagnostics> Verify(
+        Result<Module, Diagnostics> parsing)
+    {
+        return parsing.Value switch
+        {
+            Success<Module> success => Verifier.Verify(success.Value),
+            Failure<Diagnostics> failure => new Failure<Diagnostics>(failure.Value),
+            _ => throw new InvalidOperationException(),
+        };
     }
 
     private static Result<ResolvedModule, Diagnostics> Resolve(
@@ -95,7 +165,98 @@ public sealed class Compilation
 
     public string GetPosition(TextSpan span)
     {
-        var (line, column) = LexerResult.GetLineColumn(span.Start);
-        return $"{Source.Path}({line}, {column})";
+        if (Lexing.Value is Success<LexerResult> success)
+        {
+            var (line, column) = success.Value.GetLineColumn(span.Start);
+            return $"{Source.Path}({line},{column})";
+        }
+
+        var prefix = Source.Text.AsSpan(0, span.Start);
+        var fallbackLine = 1;
+        var previousNewLine = -1;
+        for (var index = 0; index < prefix.Length; index++)
+        {
+            if (prefix[index] == '\n')
+            {
+                fallbackLine++;
+                previousNewLine = index;
+            }
+        }
+
+        var fallbackColumn = span.Start - previousNewLine;
+        return $"{Source.Path}({fallbackLine},{fallbackColumn})";
+    }
+
+    public Result<ObjectCompilationResult, Diagnostics> CompileObject(
+        string? outputPath = null,
+        CompilerOptions? options = null)
+    {
+        if (C.Value is Failure<Diagnostics> failure)
+        {
+            return new Failure<Diagnostics>(failure.Value);
+        }
+
+        var generatedC = ((Success<string>)C.Value).Value;
+        var compilerOptions = options
+            ?? new CompilerOptions
+            {
+                Executable = Environment.GetEnvironmentVariable("FUGE_CC")
+                    ?? Environment.GetEnvironmentVariable("CC")
+                    ?? "cc",
+            };
+        var objectPath = outputPath
+            ?? Path.Combine(
+                Environment.CurrentDirectory,
+                $"{Path.GetFileNameWithoutExtension(Source.Path)}.o");
+        var temporaryCPath = Path.GetTempFileName();
+
+        try
+        {
+            File.WriteAllText(temporaryCPath, generatedC);
+            var startInfo = new ProcessStartInfo
+            {
+                FileName = compilerOptions.Executable,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+                UseShellExecute = false,
+            };
+            startInfo.ArgumentList.Add($"-std={compilerOptions.Standard}");
+            startInfo.ArgumentList.Add("-c");
+            if (compilerOptions.Optimize)
+            {
+                startInfo.ArgumentList.Add("-O2");
+            }
+            startInfo.ArgumentList.Add("-fwrapv");
+            startInfo.ArgumentList.Add("-fno-strict-aliasing");
+            startInfo.ArgumentList.Add("-fno-delete-null-pointer-checks");
+            foreach (var argument in compilerOptions.AdditionalArguments)
+            {
+                startInfo.ArgumentList.Add(argument);
+            }
+            startInfo.ArgumentList.Add("-x");
+            startInfo.ArgumentList.Add("c");
+            startInfo.ArgumentList.Add(temporaryCPath);
+            startInfo.ArgumentList.Add("-o");
+            startInfo.ArgumentList.Add(objectPath);
+
+            using var process = Process.Start(startInfo)
+                ?? throw new InvalidOperationException(
+                    $"Could not start C compiler '{compilerOptions.Executable}'.");
+            var standardOutput = process.StandardOutput.ReadToEndAsync();
+            var standardError = process.StandardError.ReadToEndAsync();
+            process.WaitForExit();
+
+            return new Success<ObjectCompilationResult>(
+                new ObjectCompilationResult(
+                    objectPath,
+                    compilerOptions.Executable,
+                    process.ExitCode,
+                    standardOutput.GetAwaiter().GetResult(),
+                    standardError.GetAwaiter().GetResult()));
+        }
+        finally
+        {
+            File.Delete(temporaryCPath);
+        }
     }
 }

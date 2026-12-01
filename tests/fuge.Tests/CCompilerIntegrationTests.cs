@@ -6,6 +6,47 @@ using fuge.Parsing;
 public sealed class CCompilerIntegrationTests
 {
     [Fact]
+    public void CompilationCompileObjectUsesPipelineAndCreatesObject()
+    {
+        var compiler = FindCompiler();
+        if (compiler is null)
+        {
+            return;
+        }
+
+        var compilation = new Compilation(
+            Source.FromFile(
+                Path.Combine(
+                    AppContext.BaseDirectory,
+                    "..",
+                    "..",
+                    "..",
+                    "..",
+                    "..",
+                    "examples",
+                    "pointer-example.fuge")));
+        var objectPath = Path.Combine(
+            Path.GetTempPath(),
+            $"fuge-object-{Guid.NewGuid():N}.o");
+
+        try
+        {
+            var success = Assert.IsType<Success<ObjectCompilationResult>>(
+                compilation.CompileObject(
+                    objectPath,
+                    new CompilerOptions { Executable = compiler }).Value);
+
+            Assert.Equal(0, success.Value.ExitCode);
+            Assert.Equal(objectPath, success.Value.ObjectPath);
+            Assert.True(File.Exists(objectPath));
+        }
+        finally
+        {
+            File.Delete(objectPath);
+        }
+    }
+
+    [Fact]
     public async Task VerifiedPointerExampleCompilesAsC11()
     {
         var compiler = FindCompiler();

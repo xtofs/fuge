@@ -1,7 +1,6 @@
 ﻿using fuge;
 using fuge.Parsing;
 using fuge.Verification;
-using System.Diagnostics;
 
 
 var cmd = args.Length > 0 ? args[0] : "parse";
@@ -46,6 +45,13 @@ switch (cmd)
 
 static void LexDemo(Compilation compilation)
 {
+    if (compilation.Lexing.Value is Failure<Diagnostics> failure)
+    {
+        PrintDiagnostics(compilation, failure.Value);
+        Environment.ExitCode = 1;
+        return;
+    }
+
     var path = compilation.Source.Path;
     var result = compilation.LexerResult;
     foreach (var token in result.Tokens)
@@ -57,11 +63,27 @@ static void LexDemo(Compilation compilation)
 
 static void ParseDemo(Compilation compilation)
 {
-    // TODO: Handle parse errors and diagnostics properly.
+    if (compilation.Parsing.Value is Failure<Diagnostics> failure)
+    {
+        PrintDiagnostics(compilation, failure.Value);
+        Environment.ExitCode = 1;
+        return;
+    }
 
     var module = compilation.Ast;
     {
         TreeFormatter.Write(module, Console.Out, compilation);
+    }
+
+}
+
+static void PrintDiagnostics(Compilation compilation, Diagnostics diagnostics)
+{
+    foreach (var diagnostic in diagnostics.Items)
+    {
+        Console.Error.WriteLine(
+            $"{compilation.GetPosition(diagnostic)}: "
+            + $"{diagnostic.Code} {diagnostic.Severity}: {diagnostic.Message}");
     }
 }
 
@@ -133,7 +155,8 @@ static void EmitDemo(Compilation compilation)
 
 static void CompileDemo(Compilation compilation, string? outputPath)
 {
-    if (compilation.C.Value is Failure<Diagnostics> failure)
+    var result = compilation.CompileObject(outputPath);
+    if (result.Value is Failure<Diagnostics> failure)
     {
         foreach (var diagnostic in failure.Value.Items)
         {
@@ -146,53 +169,12 @@ static void CompileDemo(Compilation compilation, string? outputPath)
         return;
     }
 
-    var success = (Success<string>)compilation.C.Value;
-    var cPath = Path.GetTempFileName();
-    var compiler = Environment.GetEnvironmentVariable("FUGE_CC")
-        ?? Environment.GetEnvironmentVariable("CC")
-        ?? "cc";
-    var executable = outputPath
-        ?? Path.Combine(
-            Environment.CurrentDirectory,
-            $"{Path.GetFileNameWithoutExtension(compilation.Source.Path)}.o");
-
-    try
+    var compilationResult = ((Success<ObjectCompilationResult>)result.Value).Value;
+    Console.Out.Write(compilationResult.StandardOutput);
+    Console.Error.Write(compilationResult.StandardError);
+    Environment.ExitCode = compilationResult.ExitCode;
+    if (compilationResult.ExitCode == 0)
     {
-        File.WriteAllText(cPath, success.Value);
-        var startInfo = new ProcessStartInfo
-        {
-            FileName = compiler,
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
-            UseShellExecute = false,
-        };
-        startInfo.ArgumentList.Add("-std=c11");
-        startInfo.ArgumentList.Add("-c");
-        startInfo.ArgumentList.Add("-fwrapv");
-        startInfo.ArgumentList.Add("-fno-strict-aliasing");
-        startInfo.ArgumentList.Add("-fno-delete-null-pointer-checks");
-        startInfo.ArgumentList.Add("-x");
-        startInfo.ArgumentList.Add("c");
-        startInfo.ArgumentList.Add(cPath);
-        startInfo.ArgumentList.Add("-o");
-        startInfo.ArgumentList.Add(executable);
-
-        using var process = Process.Start(startInfo)
-            ?? throw new InvalidOperationException($"Could not start C compiler '{compiler}'.");
-        var standardOutput = process.StandardOutput.ReadToEndAsync();
-        var standardError = process.StandardError.ReadToEndAsync();
-        process.WaitForExit();
-        Console.Out.Write(standardOutput.GetAwaiter().GetResult());
-        Console.Error.Write(standardError.GetAwaiter().GetResult());
-
-        Environment.ExitCode = process.ExitCode;
-        if (process.ExitCode == 0)
-        {
-            Console.WriteLine($"Compiled: {executable}");
-        }
-    }
-    finally
-    {
-        File.Delete(cPath);
+        Console.WriteLine($"Compiled: {compilationResult.ObjectPath}");
     }
 }

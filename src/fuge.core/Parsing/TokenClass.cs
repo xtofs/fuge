@@ -10,4 +10,5 @@ public enum TokenClass
     IDENT,
     QNAME,
     PUNCT,
+    ERROR,
 }
