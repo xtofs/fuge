@@ -1,5 +1,6 @@
 namespace fuge.Tests.Parsing;
 
+using fuge.AST;
 using fuge.Parsing;
 
 public sealed class GrammarTests
@@ -8,22 +9,25 @@ public sealed class GrammarTests
     public void ModuleParsesAllGrammarProductions()
     {
         var path = Path.Combine(AppContext.BaseDirectory, "TestData", "all-productions.fuge");
-        var tokens = Tokenizer.TokenizeFile(path).ToArray();
+        var result = Lexer.Lex(new Source(path, File.ReadAllText(path)));
+        var tokens = result.Tokens;
 
         var parsed = Grammar.Module(tokens, out var module, out var remaining);
 
         Assert.True(parsed);
         Assert.NotNull(module);
         Assert.Empty(remaining.ToArray());
-        var nodes = DescendantsAndSelf(new Module([.. module])).ToArray();
+        var nodes = DescendantsAndSelf(module).ToArray();
         Assert.All(nodes, node =>
         {
-            Assert.False(string.IsNullOrWhiteSpace(node.Label));
+            Assert.False(string.IsNullOrWhiteSpace(node.NodeLabel));
+            Assert.True(node.Span.Length > 0, $"{node.NodeLabel} has no source span.");
             Assert.All(node.Children, child => Assert.NotNull(child));
         });
+        Assert.All(nodes, node => AssertSpanContainsChildren(node));
         Assert.Contains(nodes, node => node is Signature);
         Assert.Collection(
-            module,
+            module.Declarations,
             declaration =>
             {
                 var union = Assert.IsType<UnionDecl>(declaration);
@@ -112,6 +116,16 @@ public sealed class GrammarTests
             {
                 yield return descendant;
             }
+        }
+    }
+
+    private static void AssertSpanContainsChildren(Node node)
+    {
+        foreach (var child in node.Children)
+        {
+            Assert.True(
+                child.Span.Start >= node.Span.Start && child.Span.End <= node.Span.End,
+                $"{node.NodeLabel} does not contain {child.NodeLabel}.");
         }
     }
 }

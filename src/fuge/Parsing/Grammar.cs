@@ -1,6 +1,7 @@
 namespace fuge.Parsing;
 
 using System.Diagnostics.CodeAnalysis;
+using fuge.AST;
 using static Parser;
 
 public static class Grammar
@@ -38,7 +39,7 @@ public static class Grammar
         ["ext.s", "ext.u", "trunc", "itof.s", "itof.u", "fext", "ftrunc", "ftoi.s", "ftoi.u"];
 
     private static readonly TryParse<PrimitiveTypeRef> PrimitiveType =
-        Name.Satisfy(PrimitiveTypes.ContainsKey).Select(name => PrimitiveTypes[name]);
+        Name.Satisfy(PrimitiveTypes.ContainsKey).Select(name => PrimitiveTypes[name] with { });
 
     private static readonly TryParse<ArrayTypeRef> ArrayType = Lazy(() =>
         Seq(
@@ -86,8 +87,9 @@ public static class Grammar
             InParenthesis(
                 Punct("("),
                 Operands.Maybe().Select(values => values ?? []),
-                Punct(")")),
-            (_, callee, arguments) => new Call(callee, arguments.ToArray())));
+                Punct(")")
+            ),
+            static (_, callee, arguments) => new Call(callee, [.. arguments])));
 
     private static readonly TryParse<Signature> Signature = Lazy(() =>
         Seq(
@@ -375,5 +377,21 @@ public static class Grammar
         ReadOnlySpan<Token> input,
         [MaybeNullWhen(false)] out Module result,
         out ReadOnlySpan<Token> remaining)
-        => ModuleRule(input, out result, out remaining);
+    {
+        if (ModuleRule(input, out var parsed, out remaining))
+        {
+            result = parsed.Value;
+            return true;
+        }
+
+        result = default;
+        return false;
+    }
+
+    public static Module Parse(ReadOnlySpan<Token> tokens)
+    {
+        if (!Module(tokens, out var result, out var remaining))
+            throw new Exception("Failed to parse module");
+        return result;
+    }
 }

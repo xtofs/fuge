@@ -1,5 +1,7 @@
 namespace fuge;
 
+using fuge.AST;
+
 
 /// <summary>
 /// Symbols are small classes created by the verifier's first pass: StructSymbol (with its field list), FunctionSymbol (with its signature), LocalSymbol/ParamSymbol (with their type), and LabelSymbol. A per-function scope maps names to locals and labels, and a module scope maps names to types and functions. The emitter's name mangling can key off symbols rather than strings, which also takes care of collisions between namespaces.

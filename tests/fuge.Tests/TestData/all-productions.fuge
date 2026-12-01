@@ -26,7 +26,7 @@ entry:
   result = call helper(a, n)
   result = call::ind p(result) : (i64) -> i64
   store i8, p, a
-  elem::store p, 0, a
+   elem::store p, 0, a
   call helper(a, n)
   switch a, default, [0: zero, 0x2: two]
 zero:

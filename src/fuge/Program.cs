@@ -9,48 +9,44 @@ internal class Program
         var cmd = args.Length > 0 ? args[0] : "parse";
         var path = args.Length > 1 ? args[1] : "../../../../../examples/example1.fuge";
 
+
+        var compilation = new Compilation(Source.FromFile(path));
+
         switch (cmd)
         {
             case "tokenize":
-                TokenizeDemo(path);
+            case "lex":
+                LexDemo(compilation);
                 break;
+
             case "parse":
-                ParseDemo(path);
+            case "ast":
+                ParseDemo(compilation);
                 break;
 
-            case "write":
-            case "print":
-                // WriteDemo(path);
-                break;
-
-            case "demo":
+            default:
+                Console.WriteLine($"Unknown command: {cmd}");
                 break;
         }
 
-        static void TokenizeDemo(string path)
+        static void LexDemo(Compilation compilation)
         {
-            var tokens = Tokenizer.TokenizeFile(path).ToArray();
-            foreach (var token in tokens)
+            var path = compilation.Source.Path;
+            var result = compilation.LexerResult;
+            foreach (var token in result.Tokens)
             {
-                Console.WriteLine($"{token.Class,-10} {$"`{token.Value.EscapeControlChars()}`",-20}  {path}{token.Pos}");
+                var (line, column) = result.GetLineColumn(token.Span.Start);
+                Console.WriteLine($"{token.Class,-10} {$"`{token.Value.EscapeControlChars()}`",-20}  {path}({line}, {column})");
             }
         }
 
-        static void ParseDemo(string path)
+        static void ParseDemo(Compilation compilation)
         {
-            var tokens = Tokenizer.TokenizeFile(path).ToArray();
-            if (Grammar.Module(tokens, out var module, out var remaining) && remaining.IsEmpty)
+            // TODO: Handle parse errors and diagnostics properly.
+
+            var module = compilation.Ast;
             {
-                Console.WriteLine("Parsed successfully");
-                TreeFormatter.Write(module, Console.Out);
-            }
-            else
-            {
-                Console.WriteLine("Failed to parse");
-                if (!remaining.IsEmpty)
-                {
-                    Console.WriteLine($"Unexpected token {remaining[0]}");
-                }
+                TreeFormatter.Write(module, Console.Out, compilation);
             }
         }
     }

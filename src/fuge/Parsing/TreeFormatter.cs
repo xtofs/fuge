@@ -1,15 +1,19 @@
 namespace fuge;
 
-public class TreeFormatter(TextWriter output)
+using fuge.AST;
+
+public class TreeFormatter(TextWriter output, Compilation compilation)
 {
 
-    public static void Write(Node node, TextWriter output)
+    public static void Write(Node node, TextWriter output, Compilation compilation)
     {
-        var formatter = new TreeFormatter(output);
+        var formatter = new TreeFormatter(output, compilation);
         formatter.Format(node, "", true);
     }
 
     public TextWriter Output { get; } = output;
+
+    public Compilation Compilation { get; } = compilation;
 
     // Constants for drawing lines and spaces
     private const string _cross = " ├─";
@@ -23,7 +27,8 @@ public class TreeFormatter(TextWriter output)
     {
         Output.Write(indent);
         Output.Write(isLast ? _corner : _cross);
-        Output.WriteLine(node.NodeLabel);
+        var pos = Compilation.GetPosition(node);
+        Output.WriteLine($"{node.NodeLabel} {pos}");
 
         for (int i = 0; i < node.Children.Count; i++)
         {
