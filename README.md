@@ -35,13 +35,14 @@ The repository currently implements:
 - structured diagnostics;
 - canonical type analysis and operation signatures;
 - module/function name resolution;
-- an initial C emitter for resolved primitive/pointer control-flow examples; and
+- control-flow and definite-assignment analysis;
+- exact instruction, conversion, call, memory, slice, and constant validation;
+- verified C emission for supported primitive/pointer control-flow examples; and
 - `Compilation` as the lazy pipeline entry point.
 
-The C emitter is an unchecked vertical slice: it requires canonicalization and
-name resolution to succeed, but it does not yet replace the incomplete CFG and
-instruction verifier. It currently supports primitive/pointer examples and must
-not be used as proof that emitted C is UB-safe.
+The C emitter runs only after verification succeeds. Slice semantics are
+verified, but C lowering remains complete only for primitive/pointer
+control-flow examples.
 
 ## Repository layout
 
